@@ -1,0 +1,12 @@
+fastapi>=0.115,<1
+jinja2>=3.1,<4
+pydantic>=2.7,<3
+sqlalchemy>=2.0,<3
+uvicorn[standard]>=0.30,<1
+httpx>=0.27,<1
+pytest>=8,<9
+# Required only when TRADEWING_MARKET_DATA_PROVIDER=angel_one.
+smartapi-python>=1.5.5
+pyotp>=2.9,<3
+logzero>=1.7,<2
+websocket-client>=1.8,<2

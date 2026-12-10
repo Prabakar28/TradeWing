@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TradeWing Paper Trading</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
+    body { margin: 0; background: #10151c; color: #e8edf3; }
+    header { padding: 24px 32px; background: #171e28; border-bottom: 1px solid #2b3745; }
+    h1, h2 { margin: 0 0 8px; }
+    main { padding: 24px 32px; max-width: 1400px; margin: auto; }
+    .toolbar, .cards { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+    button { border: 0; border-radius: 6px; padding: 10px 14px; background: #2b7fff; color: white; cursor: pointer; }
+    button.secondary { background: #334155; }
+    button.danger { background: #b42318; }
+    .card { background: #171e28; border: 1px solid #2b3745; border-radius: 8px; padding: 16px; min-width: 150px; }
+    .label { color: #91a0b2; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+    .value { font-size: 24px; margin-top: 6px; }
+    section { margin-top: 28px; }
+    table { width: 100%; border-collapse: collapse; background: #171e28; border-radius: 8px; overflow: hidden; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #2b3745; font-size: 13px; }
+    th { color: #91a0b2; font-weight: 600; }
+    .positive { color: #53d391; } .negative { color: #ff7b72; }
+    pre { background: #0b0f14; padding: 12px; overflow: auto; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>TradeWing</h1>
+    <div>Paper-trading ORB dashboard for NIFTY and SENSEX · live execution disabled</div>
+  </header>
+  <main>
+    <div class="toolbar">
+      <button title="Start or connect the configured market-data source" hx-post="/api/simulation/start" hx-swap="none" onclick="setTimeout(refresh, 50)">Start replay / connect</button>
+      <button class="secondary" title="Temporarily stop consuming ticks; keep the session state" hx-post="/api/simulation/pause" hx-swap="none" onclick="setTimeout(refresh, 50)">Pause</button>
+      <button class="secondary" title="Continue a paused data source" hx-post="/api/simulation/resume" hx-swap="none" onclick="setTimeout(refresh, 50)">Resume</button>
+      <button class="secondary" title="Stop consuming data; does not close open positions automatically" hx-post="/api/simulation/stop" hx-swap="none" onclick="setTimeout(refresh, 50)">Stop</button>
+      <button class="danger" title="Close all currently open paper positions at the latest available bid" hx-post="/api/risk/square-off" hx-swap="none" onclick="setTimeout(refresh, 50)">Emergency square-off</button>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="label">Data feed</div><div class="value" id="replay">-</div></div>
+      <div class="card"><div class="label">Provider / mode</div><div class="value" id="provider-mode">-</div></div>
+      <div class="card"><div class="label">Last tick</div><div class="value" id="last-tick">-</div></div>
+      <div class="card"><div class="label">Open positions</div><div class="value" id="open-positions">0</div></div>
+      <div class="card"><div class="label">Closed trades</div><div class="value" id="closed-trades">0</div></div>
+      <div class="card"><div class="label">Realized P&amp;L</div><div class="value" id="pnl">0.00</div></div>
+    </div>
+    <section><h2>Open positions</h2><div id="positions"></div></section>
+    <section><h2>Signals</h2><div id="signals"></div></section>
+    <section><h2>Orders and fills</h2><div id="orders"></div></section>
+    <section><h2>Closed trades</h2><div id="trades"></div></section>
+    <section><h2>Configuration</h2><pre id="config">Loading...</pre></section>
+    <section>
+      <h2>Controls and sections</h2>
+      <p><strong>Start / connect:</strong> starts the local fixture replay or connects to the configured Angel One market-data feed. It never enables live order execution.</p>
+      <p><strong>Pause:</strong> temporarily stops new ticks. Existing paper positions are not automatically closed. <strong>Resume:</strong> continues from the paused point.</p>
+      <p><strong>Stop:</strong> disconnects or stops the data source. It also does not automatically close open positions; use square-off when you want to close them.</p>
+      <p><strong>Emergency square-off:</strong> closes all currently open paper positions using the latest available option bid and records the exit as <code>EMERGENCY</code>.</p>
+      <p><strong>Open positions:</strong> active simulated trades with entry, stop, target, and current status. <strong>Signals:</strong> ORB decisions and whether risk accepted or blocked them.</p>
+      <p><strong>Orders and fills:</strong> simulated entry, stop, target, and exit orders. <strong>Closed trades:</strong> completed positions, exit reasons, and realized P&amp;L. <strong>Configuration:</strong> safe settings summary; credentials are never shown.</p>
+    </section>
+  </main>
+  <script>
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    async function get(path) { const response = await fetch(path); return response.json(); }
+    async function post(path) { await fetch(path, {method: 'POST'}); await refresh(); }
+    function table(headers, rows) {
+      if (!rows.length) return '<p>No records yet.</p>';
+      return '<table><thead><tr>' + headers.map(h => `<th>${esc(h)}</th>`).join('') + '</tr></thead><tbody>' +
+        rows.map(row => '<tr>' + headers.map(h => `<td>${esc(row[h])}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
+    }
+    async function refresh() {
+      const [status, positions, signals, orders, trades, config] = await Promise.all([
+        get('/api/status'), get('/api/positions'), get('/api/signals'), get('/api/orders'), get('/api/trades'), get('/api/config')
+      ]);
+      const progress = status.progress.total == null ? `${status.progress.current} updates` : `${status.progress.current}/${status.progress.total}`;
+      document.getElementById('replay').textContent = `${status.replay_status} (${progress})`;
+      document.getElementById('provider-mode').textContent = `${status.market_data_provider} / ${status.mode}`;
+      document.getElementById('last-tick').textContent = status.last_timestamp ? status.last_timestamp.slice(11, 16) : '-';
+      document.getElementById('open-positions').textContent = status.open_positions;
+      document.getElementById('closed-trades').textContent = status.closed_trades;
+      document.getElementById('pnl').textContent = Number(status.realized_pnl).toFixed(2);
+      document.getElementById('positions').innerHTML = table(['index_name','option_symbol','entry_price','stop_price','target_price','status','realized_pnl'], positions);
+      document.getElementById('signals').innerHTML = table(['timestamp','index_name','direction','status','reason'], signals);
+      document.getElementById('orders').innerHTML = table(['timestamp','index_name','option_symbol','side','role','quantity','requested_price','filled_price','status','reason'], orders);
+      document.getElementById('trades').innerHTML = table(['index_name','option_symbol','entry_price','exit_price','exit_reason','net_pnl'], trades);
+      document.getElementById('config').textContent = JSON.stringify(config, null, 2);
+    }
+    refresh(); setInterval(refresh, 1000);
+  </script>
+</body>
+</html>
