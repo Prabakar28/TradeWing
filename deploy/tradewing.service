@@ -1,0 +1,27 @@
+[Unit]
+Description=TradeWing paper-trading server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tradewing
+Group=tradewing
+WorkingDirectory=/opt/tradewing/app
+# One worker only: the trading engine keeps its state in this process.
+# 127.0.0.1 keeps the dashboard off the internet; reach it through an SSH tunnel.
+ExecStart=/opt/tradewing/venv/bin/uvicorn app.api:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=Asia/Kolkata
+
+# Hardening: the service can only write inside its own folder.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tradewing/app
+
+[Install]
+WantedBy=multi-user.target
