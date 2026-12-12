@@ -4,91 +4,590 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TradeWing Paper Trading</title>
-  <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
   <style>
-    :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
-    body { margin: 0; background: #10151c; color: #e8edf3; }
-    header { padding: 24px 32px; background: #171e28; border-bottom: 1px solid #2b3745; }
-    h1, h2 { margin: 0 0 8px; }
-    main { padding: 24px 32px; max-width: 1400px; margin: auto; }
-    .toolbar, .cards { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
-    button { border: 0; border-radius: 6px; padding: 10px 14px; background: #2b7fff; color: white; cursor: pointer; }
-    button.secondary { background: #334155; }
-    button.danger { background: #b42318; }
-    .card { background: #171e28; border: 1px solid #2b3745; border-radius: 8px; padding: 16px; min-width: 150px; }
-    .label { color: #91a0b2; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
-    .value { font-size: 24px; margin-top: 6px; }
-    section { margin-top: 28px; }
-    table { width: 100%; border-collapse: collapse; background: #171e28; border-radius: 8px; overflow: hidden; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #2b3745; font-size: 13px; }
-    th { color: #91a0b2; font-weight: 600; }
-    .positive { color: #53d391; } .negative { color: #ff7b72; }
-    pre { background: #0b0f14; padding: 12px; overflow: auto; border-radius: 6px; }
+    :root {
+      color-scheme: dark;
+      --bg: #0d1117; --panel: #151b24; --panel-2: #1b2330; --line: #283344;
+      --text: #e6edf3; --muted: #8b98a9; --faint: #5d6b7e;
+      --green: #3fb950; --green-bg: rgba(63, 185, 80, .14);
+      --red: #f85149; --red-bg: rgba(248, 81, 73, .14);
+      --amber: #d29922; --amber-bg: rgba(210, 153, 34, .16);
+      --blue: #58a6ff; --blue-bg: rgba(88, 166, 255, .14);
+      --grey-bg: rgba(139, 152, 169, .14);
+      --radius: 10px;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45; }
+    .num { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    .up { color: var(--green); } .down { color: var(--red); } .flat { color: var(--muted); }
+
+    /* Header */
+    header { position: sticky; top: 0; z-index: 5; background: rgba(13, 17, 23, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+    .bar { max-width: 1320px; margin: auto; padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .brand { font-size: 18px; font-weight: 700; letter-spacing: .01em; margin-right: auto; }
+    .brand small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    /* Badges and pills */
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--grey-bg); color: var(--muted); }
+    .badge.green { background: var(--green-bg); color: var(--green); }
+    .badge.red { background: var(--red-bg); color: var(--red); }
+    .badge.amber { background: var(--amber-bg); color: var(--amber); }
+    .badge.blue { background: var(--blue-bg); color: var(--blue); }
+    .badge.strike { text-decoration: line-through; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .dot.pulse { animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+    .chip { display: inline-block; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
+
+    main { max-width: 1320px; margin: auto; padding: 20px 24px 48px; }
+
+    /* Controls */
+    .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+    .controls .spacer { flex: 1; }
+    button { font: inherit; font-weight: 600; border: 1px solid transparent; border-radius: 8px; padding: 8px 14px; cursor: pointer; color: var(--text); background: var(--panel-2); border-color: var(--line); }
+    button:hover:not(:disabled) { filter: brightness(1.2); }
+    button:disabled { opacity: .38; cursor: not-allowed; }
+    button.primary { background: #238636; border-color: #2ea043; color: #fff; }
+    button.danger { background: transparent; border-color: var(--red); color: var(--red); }
+    button.danger:hover:not(:disabled) { background: var(--red-bg); }
+    .progress { flex-basis: 100%; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+    .track { flex: 1; height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; width: 0; background: var(--blue); transition: width .3s; }
+
+    /* Run picker and schedule */
+    .runbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex-basis: 100%; font-size: 13px; }
+    .runbar label { color: var(--muted); }
+    .replay-opts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex-basis: 100%; font-size: 13px; }
+    .replay-opts label { color: var(--muted); }
+    .replay-opts select { min-width: 0; }
+    select { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; max-width: 100%; }
+    #run-select { width: min(100%, 620px); text-overflow: ellipsis; }
+    .viewing-old { color: var(--amber); font-weight: 600; }
+    .schedule { flex-basis: 100%; display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+    .schedule.show { display: flex; }
+    .schedule .err { color: var(--red); }
+
+    /* KPI cards */
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 16px 0 8px; }
+    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+    .kpi.hero { border-left: 4px solid var(--line); }
+    .kpi.hero.up { border-left-color: var(--green); } .kpi.hero.down { border-left-color: var(--red); }
+    .kpi.link { cursor: pointer; } .kpi.link:hover { border-color: var(--faint); }
+    .kpi .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; }
+    .kpi .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Sections */
+    section { margin-top: 24px; }
+    h2 { font-size: 15px; margin: 0; }
+    .count { color: var(--muted); font-size: 12px; }
+    .empty { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); padding: 18px; color: var(--muted); text-align: center; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+    .tab { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .tab:hover { color: var(--text); filter: none; }
+    .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--blue); }
+    .tab-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-size: 11px; color: var(--muted); text-align: center; }
+    .tab-count.hot { background: var(--blue-bg); border-color: transparent; color: var(--blue); }
+    .tab-body { padding-top: 14px; }
+    .tab-body .feed { max-height: 560px; }
+
+    /* Open position cards */
+    .positions { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    .pos { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; border-top: 3px solid var(--blue); }
+    .pos.ce { border-top-color: var(--green); } .pos.pe { border-top-color: var(--red); }
+    .pos-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .pos-title { font-weight: 700; font-size: 15px; }
+    .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; text-align: center; }
+    .levels .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .levels .v { font-size: 16px; font-weight: 700; }
+    .ladder { position: relative; height: 6px; border-radius: 999px; margin-top: 12px; background: linear-gradient(90deg, var(--red) 0%, var(--red) var(--split), var(--green) var(--split), var(--green) 100%); opacity: .75; }
+    .ladder .mark { position: absolute; top: -4px; width: 3px; height: 14px; background: var(--text); border-radius: 2px; transform: translateX(-50%); }
+    .pos-foot { margin-top: 10px; font-size: 12px; color: var(--muted); }
+
+    /* Tables */
+    .table-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; background: var(--panel-2); position: sticky; top: 0; }
+    td.r, th.r { text-align: right; }
+    tbody tr:hover { background: rgba(255, 255, 255, .025); }
+    tbody tr:last-child td { border-bottom: 0; }
+    tr.win td:first-child { box-shadow: inset 3px 0 var(--green); }
+    tr.loss td:first-child { box-shadow: inset 3px 0 var(--red); }
+    tfoot td { font-weight: 700; background: var(--panel-2); border-top: 1px solid var(--line); border-bottom: 0; }
+    .reason { white-space: normal; color: var(--muted); font-size: 12px; }
+
+    /* Signal feed */
+    .feed { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); max-height: 420px; overflow: auto; }
+    .sig { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); align-items: start; }
+    .sig:last-child { border-bottom: 0; }
+    .sig .time { color: var(--muted); font-size: 12px; padding-top: 2px; }
+    .sig .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-weight: 600; }
+
+    /* Collapsibles */
+    details { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+    details + details { margin-top: 12px; }
+    summary { cursor: pointer; padding: 12px 16px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+    details[open] summary::before { transform: rotate(90deg); }
+    details > .body { padding: 0 16px 16px; }
+    details .table-wrap { border: 0; }
+    .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 24px; }
+    .kv div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+    .kv span:first-child { color: var(--muted); }
+    .help p { margin: 6px 0; color: var(--muted); } .help strong { color: var(--text); }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+    /* Banner and toast */
+    .banner { display: none; margin-bottom: 12px; padding: 10px 14px; border-radius: var(--radius); background: var(--red-bg); color: var(--red); border: 1px solid var(--red); font-weight: 600; }
+    .banner.show { display: block; }
+    .toast { position: fixed; right: 20px; bottom: 20px; max-width: 420px; padding: 12px 16px; border-radius: var(--radius); background: var(--panel-2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); opacity: 0; transform: translateY(8px); transition: all .2s; pointer-events: none; }
+    .toast.show { opacity: 1; transform: none; }
+    .toast.error { border-color: var(--red); color: var(--red); }
+    .toast.ok { border-color: var(--green); }
   </style>
 </head>
 <body>
   <header>
-    <h1>TradeWing</h1>
-    <div>Paper-trading ORB dashboard for NIFTY and SENSEX · live execution disabled</div>
+    <div class="bar">
+      <div class="brand">TradeWing <small>ORB paper trading · NIFTY &amp; SENSEX</small></div>
+      <div class="pills">
+        <span class="badge" id="feed-pill"><span class="dot"></span><span>Loading…</span></span>
+        <span class="badge" id="source-pill">—</span>
+        <span class="badge amber" title="Orders are simulated. No live order is ever sent.">PAPER · live orders off</span>
+        <span class="badge" id="clock-pill" title="Market time of the last event processed">Last event —</span>
+        <span class="badge" id="run-pill" title="The run shown on this page">Run —</span>
+      </div>
+    </div>
   </header>
+
   <main>
-    <div class="toolbar">
-      <button title="Start or connect the configured market-data source" hx-post="/api/simulation/start" hx-swap="none" onclick="setTimeout(refresh, 50)">Start replay / connect</button>
-      <button class="secondary" title="Temporarily stop consuming ticks; keep the session state" hx-post="/api/simulation/pause" hx-swap="none" onclick="setTimeout(refresh, 50)">Pause</button>
-      <button class="secondary" title="Continue a paused data source" hx-post="/api/simulation/resume" hx-swap="none" onclick="setTimeout(refresh, 50)">Resume</button>
-      <button class="secondary" title="Stop consuming data; does not close open positions automatically" hx-post="/api/simulation/stop" hx-swap="none" onclick="setTimeout(refresh, 50)">Stop</button>
-      <button class="danger" title="Close all currently open paper positions at the latest available bid" hx-post="/api/risk/square-off" hx-swap="none" onclick="setTimeout(refresh, 50)">Emergency square-off</button>
+    <div class="banner" id="offline">Can't reach the TradeWing server. Retrying…</div>
+
+    <div class="controls">
+      <button class="primary" id="btn-start" data-action="/api/simulation/start" title="Start the fixture replay or connect to the Angel One feed">▶ Start</button>
+      <button id="btn-pause" data-action="/api/simulation/pause" title="Stop taking new prices; keeps everything as it is">❚❚ Pause</button>
+      <button id="btn-resume" data-action="/api/simulation/resume" title="Continue from where it paused">▶ Resume</button>
+      <button id="btn-stop" data-action="/api/simulation/stop" title="Stop the data feed. Open positions stay open.">■ Stop</button>
+      <button id="btn-restart" data-action="/api/simulation/restart" title="Replay only: play the day again from 09:15 as a new run. Earlier runs are kept.">↺ Replay again</button>
+      <span class="spacer"></span>
+      <button class="danger" id="btn-squareoff" data-action="/api/risk/square-off" data-confirm="Close every open paper position at the latest bid?" title="Close all open paper positions at the latest bid">⚠ Square off all</button>
+      <div class="replay-opts" id="replay-opts">
+        <label for="source-select">Data</label>
+        <select id="source-select" title="What the next new replay plays">
+          <option value="random">Random day (new setups every run)</option>
+          <option value="fixture">Smoke-test file (same 2 trades)</option>
+        </select>
+        <label for="speed-select">Speed</label>
+        <select id="speed-select" title="How fast market time passes. Can be changed while a replay runs.">
+          <option value="0">Instant</option>
+          <option value="3000">Very fast · a day in ~8 s</option>
+          <option value="600">Fast · a day in ~40 s</option>
+          <option value="150">Medium · 5 min in 2 s</option>
+          <option value="60">Slow · 5 min in 5 s</option>
+          <option value="1">Real time</option>
+        </select>
+        <span class="muted" id="source-note"></span>
+      </div>
+      <div class="runbar">
+        <label for="run-select">Showing</label>
+        <select id="run-select" title="Each replay and each live day is a separate run. Pick one to see its trades."></select>
+        <span id="run-note" class="muted"></span>
+        <button id="btn-delete-run" title="Delete the selected run and all its records">🗑 Delete run</button>
+      </div>
+      <div class="schedule" id="schedule"><span class="badge blue" id="schedule-badge">AUTO</span><span id="schedule-text"></span></div>
+      <div class="progress" id="progress"><span id="progress-text">—</span><div class="track"><div class="fill" id="progress-fill"></div></div></div>
     </div>
-    <div class="cards">
-      <div class="card"><div class="label">Data feed</div><div class="value" id="replay">-</div></div>
-      <div class="card"><div class="label">Provider / mode</div><div class="value" id="provider-mode">-</div></div>
-      <div class="card"><div class="label">Last tick</div><div class="value" id="last-tick">-</div></div>
-      <div class="card"><div class="label">Open positions</div><div class="value" id="open-positions">0</div></div>
-      <div class="card"><div class="label">Closed trades</div><div class="value" id="closed-trades">0</div></div>
-      <div class="card"><div class="label">Realized P&amp;L</div><div class="value" id="pnl">0.00</div></div>
+
+    <div class="kpis">
+      <div class="kpi hero" id="kpi-pnl"><div class="label">Realised P&amp;L</div><div class="value num" id="pnl">0.00</div><div class="sub" id="pnl-sub">this run · per unit · closed trades</div></div>
+      <div class="kpi"><div class="label">Win rate</div><div class="value num" id="winrate">—</div><div class="sub" id="winloss">0 wins · 0 losses</div></div>
+      <div class="kpi link" data-goto="trades" title="Show closed trades"><div class="label">Closed trades</div><div class="value num" id="closed-trades">0</div><div class="sub" id="avg-trade">avg —</div></div>
+      <div class="kpi link" data-goto="positions" title="Show open positions"><div class="label">Open positions</div><div class="value num" id="open-positions">0</div><div class="sub">max 1 per index</div></div>
+      <div class="kpi link" data-goto="signals" title="Show signals"><div class="label">Signals</div><div class="value num" id="signal-count">0</div><div class="sub" id="signal-sub">0 accepted · 0 blocked</div></div>
     </div>
-    <section><h2>Open positions</h2><div id="positions"></div></section>
-    <section><h2>Signals</h2><div id="signals"></div></section>
-    <section><h2>Orders and fills</h2><div id="orders"></div></section>
-    <section><h2>Closed trades</h2><div id="trades"></div></section>
-    <section><h2>Configuration</h2><pre id="config">Loading...</pre></section>
+
+    <section class="tabs-panel">
+      <div class="tabs" role="tablist" aria-label="Trading records">
+        <button class="tab" role="tab" data-tab="positions" aria-selected="true">Open positions <span class="tab-count" id="open-count">0</span></button>
+        <button class="tab" role="tab" data-tab="trades" aria-selected="false">Closed trades <span class="tab-count" id="trade-count">0</span></button>
+        <button class="tab" role="tab" data-tab="signals" aria-selected="false">Signals <span class="tab-count" id="signal-tab-count">0</span></button>
+        <button class="tab" role="tab" data-tab="orders" aria-selected="false">Orders &amp; fills <span class="tab-count" id="order-count">0</span></button>
+      </div>
+      <div class="tab-body" role="tabpanel" data-panel="positions"><div id="positions"></div></div>
+      <div class="tab-body" role="tabpanel" data-panel="trades" hidden><div id="trades"></div></div>
+      <div class="tab-body" role="tabpanel" data-panel="signals" hidden><div id="signals"></div></div>
+      <div class="tab-body" role="tabpanel" data-panel="orders" hidden><div id="orders"></div></div>
+    </section>
+
     <section>
-      <h2>Controls and sections</h2>
-      <p><strong>Start / connect:</strong> starts the local fixture replay or connects to the configured Angel One market-data feed. It never enables live order execution.</p>
-      <p><strong>Pause:</strong> temporarily stops new ticks. Existing paper positions are not automatically closed. <strong>Resume:</strong> continues from the paused point.</p>
-      <p><strong>Stop:</strong> disconnects or stops the data source. It also does not automatically close open positions; use square-off when you want to close them.</p>
-      <p><strong>Emergency square-off:</strong> closes all currently open paper positions using the latest available option bid and records the exit as <code>EMERGENCY</code>.</p>
-      <p><strong>Open positions:</strong> active simulated trades with entry, stop, target, and current status. <strong>Signals:</strong> ORB decisions and whether risk accepted or blocked them.</p>
-      <p><strong>Orders and fills:</strong> simulated entry, stop, target, and exit orders. <strong>Closed trades:</strong> completed positions, exit reasons, and realized P&amp;L. <strong>Configuration:</strong> safe settings summary; credentials are never shown.</p>
+      <details>
+        <summary>Strategy &amp; risk settings</summary>
+        <div class="body"><div class="kv" id="config"></div></div>
+      </details>
+      <details>
+        <summary>How the controls and colours work</summary>
+        <div class="body help">
+          <p><strong>Start</strong> runs the fixture replay or connects to the Angel One feed. It never sends a live order. <strong>Pause / Resume</strong> stop and continue taking prices. <strong>Stop</strong> ends the feed but leaves open positions open.</p>
+          <p><strong>Runs:</strong> every replay and every live market day is saved as its own run, so replaying the same day again never mixes its trades or P&amp;L with an earlier replay. <strong>Showing</strong> picks which run the page displays; "Current run" follows whatever is running now. <strong>Replay again</strong> (replay only) plays the day again as a new run, and Start does the same once a replay has finished. <strong>Delete run</strong> removes one run you no longer need.</p>
+          <p><strong>Data:</strong> "Random day" generates a new full trading day (09:15–15:30) for every run, giving each index one setup: breakout to target, false breakout to stop, breakout then square-off, no breakout, or a late breakout after 14:30. The run name lists the setups and the seed, so a day can be reproduced. "Smoke-test file" plays the short fixed file. <strong>Speed</strong> sets how fast market time passes and can be changed mid-replay.</p>
+          <p><strong>Live auto-start:</strong> with the Angel One feed, TradeWing connects by itself on trading days at the configured time (default 09:00 IST) and disconnects after the close (default 15:35), skipping weekends and the holidays listed in the config. If you press Stop, it stays stopped for the rest of that day. <strong>Square off all</strong> closes every open position at the latest bid and records it as EMERGENCY.</p>
+          <p>Buttons are greyed out when they don't apply to the current state.</p>
+          <div class="legend">
+            <span class="badge green">▲ UP / CE / profit / TARGET</span>
+            <span class="badge red">▼ DOWN / PE / loss / STOP LOSS</span>
+            <span class="badge amber">Blocked / square-off / paused</span>
+            <span class="badge blue">Working / running / entry</span>
+            <span class="badge">Cancelled / stopped</span>
+          </div>
+        </div>
+      </details>
     </section>
   </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
   <script>
+    const $ = id => document.getElementById(id);
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    async function get(path) { const response = await fetch(path); return response.json(); }
-    async function post(path) { await fetch(path, {method: 'POST'}); await refresh(); }
-    function table(headers, rows) {
-      if (!rows.length) return '<p>No records yet.</p>';
-      return '<table><thead><tr>' + headers.map(h => `<th>${esc(h)}</th>`).join('') + '</tr></thead><tbody>' +
-        rows.map(row => '<tr>' + headers.map(h => `<td>${esc(row[h])}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
+    const money = v => Number(v ?? 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const signed = v => (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + money(Math.abs(Number(v ?? 0)));
+    const tone = v => Number(v) > 0 ? 'up' : Number(v) < 0 ? 'down' : 'flat';
+    const hhmm = ts => ts ? String(ts).slice(11, 16) : '—';
+    const badge = (text, color = '', extra = '') => `<span class="badge ${color} ${extra}">${esc(text)}</span>`;
+
+    function contract(symbol, row = {}) {
+      // NIFTY-2026-01-08-22000-CE -> "NIFTY 22000 CE" + "08 Jan"
+      const parts = String(symbol || '').split('-');
+      if (parts.length < 6) return {name: symbol || '—', expiry: ''};
+      const [index, y, m, d, strike, type] = parts;
+      const month = new Date(`${y}-${m}-${d}T00:00:00`).toLocaleString('en-IN', {month: 'short'});
+      return {name: `${index} ${strike} ${type}`, type, expiry: `${d} ${month}`, index};
+    }
+    const optionBadge = type => type === 'CE' ? badge('CE', 'green') : type === 'PE' ? badge('PE', 'red') : '';
+
+    const STATUS_COLORS = {
+      FILLED: 'green', ACCEPTED: 'green', OPEN: 'blue', WORKING: 'blue', CLOSED: '',
+      CANCELLED: '', BLOCKED: 'amber', REJECTED: 'red',
+    };
+    const EXIT_COLORS = {TARGET: 'green', STOP_LOSS: 'red', SQUARE_OFF: 'amber', EMERGENCY: 'red', EXIT: ''};
+    const ROLE_COLORS = {ENTRY: 'blue', TARGET: 'green', STOP: 'red', EXIT: ''};
+    const label = s => String(s ?? '').replace(/_/g, ' ');
+
+    function table(headers, rows, rowClass = () => '', foot = '') {
+      return '<div class="table-wrap"><table><thead><tr>' +
+        headers.map(h => `<th class="${h.align || ''}">${esc(h.title)}</th>`).join('') + '</tr></thead><tbody>' +
+        rows.map(row => `<tr class="${rowClass(row)}">` + headers.map(h => `<td class="${h.align || ''}">${h.render(row)}</td>`).join('') + '</tr>').join('') +
+        '</tbody>' + foot + '</table></div>';
+    }
+    const empty = text => `<div class="empty">${esc(text)}</div>`;
+
+    function renderFeed(status) {
+      const states = {
+        running: ['green', 'Running', true], starting: ['blue', 'Connecting', true], paused: ['amber', 'Paused', false],
+        completed: ['blue', 'Replay complete', false], stopped: ['', 'Stopped', false], error: ['red', 'Feed error', false],
+      };
+      const [color, text, pulse] = states[status.replay_status] || ['', status.replay_status, false];
+      const pill = $('feed-pill');
+      pill.className = `badge ${color}`;
+      pill.innerHTML = `<span class="dot ${pulse ? 'pulse' : ''}"></span><span>${esc(text)}</span>`;
+      const isReplay = status.market_data_provider !== 'angel_one';
+      $('source-pill').textContent = !isReplay ? 'Source: Angel One live' : status.replay_source === 'random' ? `Source: random day${status.replay_seed ? ' · seed ' + status.replay_seed : ''}` : 'Source: smoke-test file';
+      $('clock-pill').textContent = status.last_timestamp ? `Last event ${hhmm(status.last_timestamp)}` : 'Last event —';
+
+      const p = status.progress || {};
+      if (p.total) {
+        $('progress-text').textContent = `${p.current} / ${p.total} events`;
+        $('progress-fill').style.width = `${Math.round(100 * p.current / p.total)}%`;
+      } else {
+        $('progress-text').textContent = `${p.current ?? 0} price updates received${p.error ? ' · ' + p.error : ''}`;
+        $('progress-fill').style.width = status.replay_status === 'running' ? '100%' : '0';
+      }
+
+      const s = status.replay_status;
+      $('btn-start').disabled = !['stopped', 'error', 'completed'].includes(s);
+      $('btn-start').title = s === 'completed' ? 'Replay finished. Start plays the day again as a new run.' : 'Start the fixture replay or connect to the Angel One feed';
+      $('btn-pause').disabled = s !== 'running';
+      $('btn-resume').disabled = s !== 'paused';
+      $('btn-stop').disabled = !['running', 'paused', 'starting'].includes(s);
+      $('btn-restart').hidden = !isReplay;
+      $('btn-squareoff').disabled = !status.open_positions;
+    }
+
+    function renderKpis(status, pnl, signals, trades) {
+      const total = Number(status.realized_pnl);
+      $('pnl').textContent = signed(total);
+      $('pnl').className = `value num ${tone(total)}`;
+      $('kpi-pnl').className = `kpi hero ${tone(total)}`;
+      const decided = pnl.wins + pnl.losses;
+      $('winrate').textContent = decided ? `${Math.round(100 * pnl.wins / decided)}%` : '—';
+      $('winrate').className = `value num ${decided ? (pnl.wins >= pnl.losses ? 'up' : 'down') : ''}`;
+      $('winloss').innerHTML = `<span class="up">${pnl.wins} win${pnl.wins === 1 ? '' : 's'}</span> · <span class="down">${pnl.losses} loss${pnl.losses === 1 ? '' : 'es'}</span>`;
+      $('closed-trades').textContent = status.closed_trades;
+      $('avg-trade').innerHTML = trades.length ? `avg <span class="${tone(total / trades.length)}">${signed(total / trades.length)}</span> per trade` : 'avg —';
+      $('open-positions').textContent = status.open_positions;
+      $('open-positions').className = `value num ${status.open_positions ? 'up' : ''}`;
+      const accepted = signals.filter(s => s.status === 'ACCEPTED').length;
+      $('signal-count').textContent = signals.length;
+      $('signal-sub').innerHTML = `<span class="up">${accepted} accepted</span> · <span style="color:var(--amber)">${signals.length - accepted} blocked</span>`;
+    }
+
+    function renderPositions(positions) {
+      const open = positions.filter(p => p.status === 'OPEN');
+      $('open-count').textContent = open.length;
+      $('open-count').classList.toggle('hot', open.length > 0);
+      if (!open.length) { $('positions').innerHTML = empty('No open positions. New entries appear here with their stop and target.'); return; }
+      $('positions').innerHTML = '<div class="positions">' + open.map(p => {
+        const c = contract(p.option_symbol);
+        const span = p.target_price - p.stop_price;
+        const split = span > 0 ? Math.round(100 * (p.entry_price - p.stop_price) / span) : 50;
+        const risk = p.entry_price - p.stop_price, reward = p.target_price - p.entry_price;
+        return `<div class="pos ${String(p.option_type).toLowerCase()}">
+          <div class="pos-head"><span class="pos-title">${esc(c.name)}</span>${optionBadge(p.option_type)}</div>
+          <div class="pos-foot">${esc(p.index_name)} · expiry ${esc(c.expiry)} · qty ${esc(p.quantity)} · in at ${hhmm(p.entry_time)}</div>
+          <div class="levels num">
+            <div><div class="label">Stop</div><div class="v down">${money(p.stop_price)}</div></div>
+            <div><div class="label">Entry</div><div class="v">${money(p.entry_price)}</div></div>
+            <div><div class="label">Target</div><div class="v up">${money(p.target_price)}</div></div>
+          </div>
+          <div class="ladder" style="--split:${split}%"><span class="mark" style="left:${split}%"></span></div>
+          <div class="pos-foot num">Risk <span class="down">−${money(risk)}</span> · Reward <span class="up">+${money(reward)}</span> · R:R 1:${risk > 0 ? (reward / risk).toFixed(1) : '—'}</div>
+        </div>`;
+      }).join('') + '</div>';
+    }
+
+    function renderTrades(trades) {
+      $('trade-count').textContent = trades.length;
+      if (!trades.length) { $('trades').innerHTML = empty('No closed trades yet.'); return; }
+      const total = trades.reduce((sum, t) => sum + Number(t.net_pnl), 0);
+      const foot = `<tfoot><tr><td colspan="5">Total</td><td class="r num ${tone(total)}">${signed(total)}</td></tr></tfoot>`;
+      $('trades').innerHTML = table([
+        {title: 'Time', render: t => `<span class="num">${hhmm(t.entry_time)} → ${hhmm(t.exit_time)}</span>`},
+        {title: 'Contract', render: t => { const c = contract(t.option_symbol); return `${esc(c.name)} <span class="muted">${esc(c.expiry)}</span>`; }},
+        {title: 'Entry', align: 'r', render: t => `<span class="num">${money(t.entry_price)}</span>`},
+        {title: 'Exit', align: 'r', render: t => `<span class="num ${tone(t.exit_price - t.entry_price)}">${money(t.exit_price)}</span>`},
+        {title: 'Exit reason', render: t => badge(label(t.exit_reason), EXIT_COLORS[t.exit_reason] ?? '')},
+        {title: 'P&L', align: 'r', render: t => `<strong class="num ${tone(t.net_pnl)}">${signed(t.net_pnl)}</strong>`},
+      ], trades, t => Number(t.net_pnl) > 0 ? 'win' : Number(t.net_pnl) < 0 ? 'loss' : '', foot);
+    }
+
+    function renderSignals(signals) {
+      $('signal-tab-count').textContent = signals.length;
+      if (!signals.length) { $('signals').innerHTML = empty('Waiting for the opening range (09:15–09:30) to form.'); return; }
+      $('signals').innerHTML = '<div class="feed">' + signals.map(s => {
+        const dir = s.direction === 'UP' ? badge('▲ UP', 'green') : badge('▼ DOWN', 'red');
+        return `<div class="sig">
+          <div class="time num" title="${esc(s.timestamp)}">${hhmm(s.timestamp)}</div>
+          <div><div class="line"><span class="chip">${esc(s.index_name)}</span>${dir}</div>
+            <div class="reason">${esc(s.reason)} · range <span class="num">${money(s.range_low)}–${money(s.range_high)}</span></div></div>
+          <div>${badge(s.status, STATUS_COLORS[s.status] ?? '')}</div>
+        </div>`;
+      }).join('') + '</div>';
+    }
+
+    function renderOrders(orders) {
+      $('order-count').textContent = orders.length;
+      if (!orders.length) { $('orders').innerHTML = empty('No orders yet.'); return; }
+      $('orders').innerHTML = table([
+        {title: 'Time', render: o => `<span class="num">${hhmm(o.timestamp)}</span>`},
+        {title: 'Contract', render: o => esc(contract(o.option_symbol).name)},
+        {title: 'Side', render: o => badge(o.side, o.side === 'BUY' ? 'blue' : '')},
+        {title: 'Role', render: o => badge(o.role, ROLE_COLORS[o.role] ?? '')},
+        {title: 'Qty', align: 'r', render: o => `<span class="num">${esc(o.quantity)}</span>`},
+        {title: 'Limit', align: 'r', render: o => `<span class="num">${money(o.requested_price)}</span>`},
+        {title: 'Filled', align: 'r', render: o => o.filled_price == null ? '<span class="muted">—</span>' : `<span class="num">${money(o.filled_price)}</span>`},
+        {title: 'Status', render: o => badge(o.status, STATUS_COLORS[o.status] ?? '', o.status === 'CANCELLED' ? 'strike' : '')},
+        {title: 'Note', render: o => `<span class="reason">${esc(o.reason)}</span>`},
+      ], orders);
+    }
+
+    function renderConfig(config) {
+      const pct = v => `${Math.round(Number(v) * 100)}%`;
+      const rows = [
+        ['Opening range', `${config.opening_range_minutes} min from 09:15`],
+        ['Candle size', `${config.candle_interval_minutes} min`],
+        ['Entry window', config.trading_window],
+        ['Square-off', config.square_off_time],
+        ['Stop loss', `${pct(config.stop_loss_pct)} below entry premium`],
+        ['Target', `${pct(config.target_pct)} above entry premium`],
+        ['Max daily loss', money(config.max_daily_loss)],
+        ['Quantity per trade', config.max_position_quantity],
+        ['Market data', config.market_data_provider === 'angel_one' ? 'Angel One live' : 'Fixture replay'],
+        ['Angel One credentials', config.angel_one_credentials_configured ? 'configured' : 'not set'],
+        ['Config file', config.config_file],
+      ];
+      $('config').innerHTML = rows.map(([k, v]) => `<div><span>${esc(k)}</span><span class="num">${esc(v)}</span></div>`).join('');
+    }
+
+    let configLoaded = false;
+    let selectedRun = localStorage.getItem('tradewing-run') || '';  // '' = follow the current run
+    const scoped = path => selectedRun ? `${path}?run_id=${encodeURIComponent(selectedRun)}` : path;
+
+    function runLabel(run) {
+      const status = {running: 'running', completed: 'finished', stopped: 'stopped'}[run.status] || run.status;
+      return `#${run.id} · ${run.label} · ${run.trade_count} trade${run.trade_count === 1 ? '' : 's'} · ${signed(run.realized_pnl)} · ${status}`;
+    }
+
+    function renderRuns(data, status) {
+      const select = $('run-select');
+      const runs = data.runs || [];
+      if (selectedRun && !runs.some(r => String(r.id) === selectedRun)) { selectedRun = ''; localStorage.removeItem('tradewing-run'); }
+      const current = runs.find(r => r.id === data.current_run_id) || runs[0];
+      const options = [`<option value="">Current run${current ? ` (#${current.id})` : ''}</option>`]
+        .concat(runs.map(r => `<option value="${r.id}">${esc(runLabel(r))}</option>`));
+      const html = options.join('');
+      if (select.dataset.html !== html && document.activeElement !== select) { select.innerHTML = html; select.dataset.html = html; }
+      if (document.activeElement !== select) select.value = selectedRun;
+      const shownId = selectedRun ? Number(selectedRun) : status.run_id;
+      const shown = runs.find(r => r.id === shownId);
+      $('run-pill').textContent = shown ? `Run #${shown.id}` : 'No runs yet';
+      const old = selectedRun && Number(selectedRun) !== data.current_run_id;
+      $('run-note').innerHTML = old ? '<span class="viewing-old">Viewing an earlier run</span>' : '';
+      const active = ['running', 'paused', 'starting'].includes(status.replay_status);
+      $('btn-delete-run').disabled = !shown || (shown.id === data.current_run_id && active);
+      $('btn-delete-run').dataset.run = shown ? shown.id : '';
+    }
+
+    function renderReplayOptions(status) {
+      const isReplay = status.market_data_provider !== 'angel_one';
+      $('replay-opts').hidden = !isReplay;
+      if (!isReplay) return;
+      const source = $('source-select'), speed = $('speed-select');
+      if (document.activeElement !== source) source.value = status.replay_source;
+      if (document.activeElement !== speed) {
+        const value = String(status.replay_speed);
+        if (![...speed.options].some(o => o.value === value)) speed.add(new Option(`${value}× market time`, value));
+        speed.value = value;
+      }
+      const active = ['running', 'paused'].includes(status.replay_status);
+      $('source-note').textContent = active ? 'Data choice applies from the next run' : '';
+    }
+
+    function renderSchedule(status) {
+      const sched = status.schedule || {};
+      const live = status.market_data_provider === 'angel_one';
+      $('schedule').classList.toggle('show', live);
+      if (!live) return;
+      $('schedule-badge').textContent = sched.enabled ? 'AUTO' : 'MANUAL';
+      $('schedule-badge').className = `badge ${sched.enabled ? 'blue' : ''}`;
+      $('schedule-text').innerHTML = esc(sched.summary || '') +
+        (sched.enabled ? ` <span class="muted">(window ${esc(sched.connect_time)}–${esc(sched.disconnect_time)} IST)</span>` : '') +
+        (sched.last_error ? ` · <span class="err">${esc(sched.last_error)}</span>` : '');
+    }
+    async function get(path) {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error(`${path}: ${response.status}`);
+      return response.json();
     }
     async function refresh() {
-      const [status, positions, signals, orders, trades, config] = await Promise.all([
-        get('/api/status'), get('/api/positions'), get('/api/signals'), get('/api/orders'), get('/api/trades'), get('/api/config')
-      ]);
-      const progress = status.progress.total == null ? `${status.progress.current} updates` : `${status.progress.current}/${status.progress.total}`;
-      document.getElementById('replay').textContent = `${status.replay_status} (${progress})`;
-      document.getElementById('provider-mode').textContent = `${status.market_data_provider} / ${status.mode}`;
-      document.getElementById('last-tick').textContent = status.last_timestamp ? status.last_timestamp.slice(11, 16) : '-';
-      document.getElementById('open-positions').textContent = status.open_positions;
-      document.getElementById('closed-trades').textContent = status.closed_trades;
-      document.getElementById('pnl').textContent = Number(status.realized_pnl).toFixed(2);
-      document.getElementById('positions').innerHTML = table(['index_name','option_symbol','entry_price','stop_price','target_price','status','realized_pnl'], positions);
-      document.getElementById('signals').innerHTML = table(['timestamp','index_name','direction','status','reason'], signals);
-      document.getElementById('orders').innerHTML = table(['timestamp','index_name','option_symbol','side','role','quantity','requested_price','filled_price','status','reason'], orders);
-      document.getElementById('trades').innerHTML = table(['index_name','option_symbol','entry_price','exit_price','exit_reason','net_pnl'], trades);
-      document.getElementById('config').textContent = JSON.stringify(config, null, 2);
+      try {
+        const [status, positions, signals, orders, trades, pnl, runs] = await Promise.all([
+          get(scoped('/api/status')), get(scoped('/api/positions')), get(scoped('/api/signals')),
+          get(scoped('/api/orders')), get(scoped('/api/trades')), get(scoped('/api/pnl')), get('/api/runs'),
+        ]);
+        $('offline').classList.remove('show');
+        renderFeed(status);
+        renderRuns(runs, status);
+        renderSchedule(status);
+        renderReplayOptions(status);
+        renderKpis(status, pnl, signals, trades);
+        renderPositions(positions);
+        renderTrades(trades);
+        renderSignals(signals);
+        renderOrders(orders);
+        if (!configLoaded) { renderConfig(await get('/api/config')); configLoaded = true; }
+      } catch (error) {
+        $('offline').classList.add('show');
+      }
     }
-    refresh(); setInterval(refresh, 1000);
+
+    let toastTimer;
+    function toast(message, kind = 'ok') {
+      const el = $('toast');
+      el.textContent = message;
+      el.className = `toast show ${kind}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.className = 'toast', 3500);
+    }
+
+    document.querySelectorAll('button[data-action]').forEach(button => {
+      button.addEventListener('click', async () => {
+        if (button.dataset.confirm && !confirm(button.dataset.confirm)) return;
+        button.disabled = true;
+        try {
+          const response = await fetch(button.dataset.action, {method: 'POST'});
+          const body = await response.json().catch(() => ({}));
+          if (response.ok && 'run_id' in body) { selectedRun = ''; localStorage.removeItem('tradewing-run'); }
+          if (!response.ok) toast(body.detail || `Request failed (${response.status})`, 'error');
+          else if ('closed_positions' in body) toast(`Closed ${body.closed_positions} position${body.closed_positions === 1 ? '' : 's'}`);
+          else toast(`${button.textContent.replace(/^[^A-Za-z]+/, '')}: ${label(body.status)}`);
+        } catch (error) {
+          toast('Could not reach the server', 'error');
+        }
+        await refresh();
+      });
+    });
+
+    async function postSetting(path, okText) {
+      const response = await fetch(path, {method: 'POST'});
+      const body = await response.json().catch(() => ({}));
+      toast(response.ok ? okText : (body.detail || `Request failed (${response.status})`), response.ok ? 'ok' : 'error');
+      await refresh();
+    }
+    $('speed-select').addEventListener('change', event => {
+      const option = event.target.selectedOptions[0];
+      postSetting(`/api/simulation/speed?speed=${event.target.value}`, `Speed: ${option.text}`);
+    });
+    $('source-select').addEventListener('change', event => {
+      const option = event.target.selectedOptions[0];
+      postSetting(`/api/simulation/source?source=${event.target.value}`, `Next run plays: ${option.text}`);
+    });
+
+    $('run-select').addEventListener('change', event => {
+      selectedRun = event.target.value;
+      if (selectedRun) localStorage.setItem('tradewing-run', selectedRun); else localStorage.removeItem('tradewing-run');
+      refresh();
+    });
+
+    $('btn-delete-run').addEventListener('click', async () => {
+      const id = $('btn-delete-run').dataset.run;
+      if (!id || !confirm(`Delete run #${id} and all its signals, orders and trades? This cannot be undone.`)) return;
+      const response = await fetch(`/api/runs/${id}`, {method: 'DELETE'});
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) toast(body.detail || `Delete failed (${response.status})`, 'error');
+      else { toast(`Deleted run #${id}`); selectedRun = ''; localStorage.removeItem('tradewing-run'); }
+      await refresh();
+    });
+
+    function selectTab(name, focus = false) {
+      document.querySelectorAll('.tab').forEach(tab => {
+        const active = tab.dataset.tab === name;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        if (active && focus) tab.focus();
+      });
+      document.querySelectorAll('.tab-body').forEach(panel => panel.hidden = panel.dataset.panel !== name);
+      localStorage.setItem('tradewing-tab', name);
+    }
+    const tabs = [...document.querySelectorAll('.tab')];
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+      tab.addEventListener('keydown', event => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (step) selectTab(tabs[(i + step + tabs.length) % tabs.length].dataset.tab, true);
+      });
+    });
+    document.querySelectorAll('[data-goto]').forEach(card => card.addEventListener('click', () => selectTab(card.dataset.goto)));
+    selectTab(localStorage.getItem('tradewing-tab') || 'positions');
+
+    refresh();
+    setInterval(refresh, 1000);
   </script>
 </body>
 </html>

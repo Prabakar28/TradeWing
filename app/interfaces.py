@@ -32,10 +32,24 @@ class OptionQuoteData:
 
 
 @dataclass(frozen=True)
-class MarketTick:
+class IndexQuote:
+    """One index price update (live trade or a replayed price point)."""
+
     timestamp: str
-    candles: tuple[Candle, ...]
-    option_quotes: tuple[OptionQuoteData, ...]
+    index_name: str
+    price: float
+    volume: float = 0
+
+
+@dataclass(frozen=True)
+class CandleClosed:
+    """A finished candle. It may only be acted on at ``closed_at``, never at the candle's start."""
+
+    candle: Candle
+    closed_at: str
+
+
+MarketEvent = IndexQuote | OptionQuoteData | CandleClosed
 
 
 @dataclass(frozen=True)
@@ -69,11 +83,11 @@ class FillResult:
     message: str = ""
 
 
-TickCallback = Callable[[MarketTick], Awaitable[None] | None]
+EventCallback = Callable[[MarketEvent], Awaitable[None] | None]
 
 
 class MarketDataProvider(Protocol):
-    def subscribe(self, callback: TickCallback) -> None: ...
+    def subscribe(self, callback: EventCallback) -> None: ...
 
     async def start_replay(self) -> None: ...
 
@@ -81,7 +95,7 @@ class MarketDataProvider(Protocol):
 
     async def pause_replay(self) -> None: ...
 
-    def get_latest_quote(self) -> MarketTick | None: ...
+    def get_latest_quote(self) -> MarketEvent | None: ...
 
 
 class BrokerAdapter(Protocol):

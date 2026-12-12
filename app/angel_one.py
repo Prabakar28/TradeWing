@@ -12,7 +12,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from .config import Settings
-from .interfaces import Candle, MarketTick, OptionQuoteData, TickCallback
+from .interfaces import EventCallback, IndexQuote, MarketEvent, OptionQuoteData
 
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -98,23 +98,21 @@ class AngelOneLiveMarketDataProvider:
 
     def __init__(self, settings: Settings):
         self.settings = settings
-        self._subscribers: list[TickCallback] = []
+        self._subscribers: list[EventCallback] = []
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
         self._paused = False
         self._status = "stopped"
         self._last_error: str | None = None
-        self._latest: MarketTick | None = None
+        self._latest: MarketEvent | None = None
         self._tick_count = 0
         self._smart_api = None
         self._websocket = None
         self._token_to_instrument: dict[str, Instrument] = {}
-        self._option_quotes: dict[str, OptionQuoteData] = {}
-        self._candle_state: dict[str, dict[str, Any]] = {}
         self._exchange_types: dict[str, tuple[int, int]] = {}
 
-    def subscribe(self, callback: TickCallback) -> None:
+    def subscribe(self, callback: EventCallback) -> None:
         self._subscribers.append(callback)
 
     async def start_replay(self) -> None:
@@ -157,7 +155,7 @@ class AngelOneLiveMarketDataProvider:
             self._paused = False
             self._status = "running"
 
-    def get_latest_quote(self) -> MarketTick | None:
+    def get_latest_quote(self) -> MarketEvent | None:
         return self._latest
 
     @property
@@ -332,7 +330,7 @@ class AngelOneLiveMarketDataProvider:
         if instrument.option_type in {"CE", "PE"}:
             bid = self._best_price(payload.get("best_5_buy_data")) or price
             ask = self._best_price(payload.get("best_5_sell_data")) or price
-            self._option_quotes[token] = OptionQuoteData(
+            self._emit(OptionQuoteData(
                 timestamp=timestamp.isoformat(),
                 index_name="NIFTY" if instrument.exchange == "NFO" else "SENSEX",
                 expiry=instrument.expiry.isoformat() if instrument.expiry else "",
@@ -341,9 +339,12 @@ class AngelOneLiveMarketDataProvider:
                 bid=bid,
                 ask=ask,
                 last_price=price,
-            )
+            ))
             return
-        self._update_candle(instrument, price, timestamp)
+        index_name = instrument.symbol.upper() if instrument.symbol.upper() in {"NIFTY", "SENSEX"} else instrument.name.upper()
+        if index_name in {"NIFTY", "SENSEX"}:
+            # Candles are built by the engine's CandleBuilder, the same code replay uses.
+            self._emit(IndexQuote(timestamp=timestamp.isoformat(), index_name=index_name, price=price))
 
     @staticmethod
     def _best_price(value: Any) -> float | None:
@@ -352,45 +353,11 @@ class AngelOneLiveMarketDataProvider:
         item = value[0]
         return _price_from_feed(item.get("price")) if isinstance(item, dict) else None
 
-    def _update_candle(self, instrument: Instrument, price: float, timestamp: datetime) -> None:
-        index_name = instrument.symbol.upper() if instrument.symbol.upper() in {"NIFTY", "SENSEX"} else instrument.name.upper()
-        if index_name not in {"NIFTY", "SENSEX"}:
-            return
-        bucket = timestamp.replace(minute=(timestamp.minute // 5) * 5, second=0, microsecond=0)
-        current = self._candle_state.get(index_name)
-        if current and current["bucket"] != bucket:
-            candle = Candle(
-                timestamp=current["bucket"].isoformat(),
-                index_name=index_name,
-                open=current["open"],
-                high=current["high"],
-                low=current["low"],
-                close=current["close"],
-                volume=current["volume"],
-            )
-            self._emit(MarketTick(
-                # The candle is completed at the new bucket boundary. Use the
-                # boundary timestamp for exits/square-off while keeping the
-                # candle's own start timestamp for strategy calculations.
-                timestamp=timestamp.isoformat(),
-                candles=(candle,),
-                option_quotes=tuple(self._option_quotes.values()),
-            ))
-            current = None
-        if current is None:
-            self._candle_state[index_name] = {
-                "bucket": bucket, "open": price, "high": price, "low": price, "close": price, "volume": 0
-            }
-        else:
-            current["high"] = max(current["high"], price)
-            current["low"] = min(current["low"], price)
-            current["close"] = price
-
-    def _emit(self, tick: MarketTick) -> None:
-        self._latest = tick
+    def _emit(self, event: MarketEvent) -> None:
+        self._latest = event
         self._tick_count += 1
         for callback in self._subscribers:
-            result = callback(tick)
+            result = callback(event)
             if inspect.isawaitable(result) and self._loop is not None:
                 future = asyncio.run_coroutine_threadsafe(result, self._loop)
                 future.result(timeout=10)

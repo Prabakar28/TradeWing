@@ -3,10 +3,17 @@
   "trading_mode": "paper",
   "database_url": "sqlite:///./tradewing.db",
   "fixture_path": "data/fixtures/replay.json",
-  "replay_delay_seconds": 0.05,
+  "replay_speed": 600,
+  "replay_source": "random",
   "strategy": {
     "opening_range_minutes": 15,
     "candle_interval_minutes": 5
+  },
+  "schedule": {
+    "auto_start": true,
+    "connect_time": "09:00",
+    "disconnect_time": "15:35",
+    "market_holidays": []
   },
   "risk": {
     "stop_loss_pct": 0.2,

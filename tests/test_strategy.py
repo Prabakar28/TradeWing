@@ -1,20 +1,22 @@
 from pathlib import Path
 
 from app.data import load_fixture
+from app.interfaces import CandleClosed
 from app.strategy import ORBStrategy
 
 
 def test_orb_waits_for_range_and_emits_one_signal_per_index():
-    ticks = load_fixture(Path("data/fixtures/replay.json"))
+    candles = [event.candle for event in load_fixture(Path("data/fixtures/replay.json")) if isinstance(event, CandleClosed)]
+    by_start = {}
+    for candle in candles:
+        by_start.setdefault(candle.timestamp[11:16], []).append(candle)
     strategy = ORBStrategy()
 
-    early_signals = [decision for tick in ticks[:3] for candle in tick.candles if (decision := strategy.on_candle(candle))]
-    assert early_signals == []
+    early = [d for start in ("09:15", "09:20", "09:25") for c in by_start[start] if (d := strategy.on_candle(c))]
+    assert early == []
 
-    breakout_signals = [decision for candle in ticks[3].candles if (decision := strategy.on_candle(candle))]
-    assert {(signal.index_name, signal.direction) for signal in breakout_signals} == {
-        ("NIFTY", "UP"),
-        ("SENSEX", "DOWN"),
-    }
+    breakout = [d for c in by_start["09:30"] if (d := strategy.on_candle(c))]
+    assert {(signal.index_name, signal.direction) for signal in breakout} == {("NIFTY", "UP"), ("SENSEX", "DOWN")}
 
-    assert all(strategy.on_candle(candle) is None for candle in ticks[4].candles)
+    later = [c for start in ("09:35", "09:40", "09:45") for c in by_start[start]]
+    assert all(strategy.on_candle(candle) is None for candle in later)

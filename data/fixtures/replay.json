@@ -1,69 +1,48 @@
 {
-  "ticks": [
-    {
-      "timestamp": "2026-01-02T09:15:00+05:30",
-      "candles": [
-        {"index_name": "NIFTY", "open": 21995, "high": 22010, "low": 21980, "close": 22000, "volume": 100000},
-        {"index_name": "SENSEX", "open": 72880, "high": 73000, "low": 72800, "close": 72900, "volume": 50000}
-      ],
-      "option_quotes": [
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 9.0, "ask": 10.0, "last_price": 9.5},
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 9.0, "ask": 10.0, "last_price": 9.5},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 19.0, "ask": 20.0, "last_price": 19.5},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 19.0, "ask": 20.0, "last_price": 19.5}
-      ]
-    },
-    {
-      "timestamp": "2026-01-02T09:20:00+05:30",
-      "candles": [
-        {"index_name": "NIFTY", "open": 22000, "high": 22020, "low": 21990, "close": 22005, "volume": 110000},
-        {"index_name": "SENSEX", "open": 72900, "high": 72950, "low": 72750, "close": 72840, "volume": 55000}
-      ],
-      "option_quotes": [
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 9.5, "ask": 10.5, "last_price": 10.0},
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 8.5, "ask": 9.5, "last_price": 9.0},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 18.0, "ask": 19.0, "last_price": 18.5},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 20.0, "ask": 21.0, "last_price": 20.5}
-      ]
-    },
-    {
-      "timestamp": "2026-01-02T09:25:00+05:30",
-      "candles": [
-        {"index_name": "NIFTY", "open": 22005, "high": 22015, "low": 21985, "close": 22000, "volume": 105000},
-        {"index_name": "SENSEX", "open": 72840, "high": 72920, "low": 72780, "close": 72810, "volume": 53000}
-      ],
-      "option_quotes": [
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 9.5, "ask": 10.5, "last_price": 10.0},
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 8.5, "ask": 9.5, "last_price": 9.0},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 17.5, "ask": 18.5, "last_price": 18.0},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 21.0, "ask": 22.0, "last_price": 21.5}
-      ]
-    },
-    {
-      "timestamp": "2026-01-02T09:30:00+05:30",
-      "candles": [
-        {"index_name": "NIFTY", "open": 22000, "high": 22050, "low": 22000, "close": 22040, "volume": 220000},
-        {"index_name": "SENSEX", "open": 72810, "high": 72820, "low": 72680, "close": 72720, "volume": 160000}
-      ],
-      "option_quotes": [
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 9.0, "ask": 10.0, "last_price": 9.5},
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 7.0, "ask": 8.0, "last_price": 7.5},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 14.0, "ask": 15.0, "last_price": 14.5},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 19.0, "ask": 20.0, "last_price": 19.5}
-      ]
-    },
-    {
-      "timestamp": "2026-01-02T09:35:00+05:30",
-      "candles": [
-        {"index_name": "NIFTY", "open": 22040, "high": 22070, "low": 22030, "close": 22060, "volume": 180000},
-        {"index_name": "SENSEX", "open": 72720, "high": 72730, "low": 72580, "close": 72600, "volume": 140000}
-      ],
-      "option_quotes": [
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 13.5, "ask": 14.0, "last_price": 13.75},
-        {"index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 5.5, "ask": 6.0, "last_price": 5.75},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 10.0, "ask": 11.0, "last_price": 10.5},
-        {"index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 26.5, "ask": 27.0, "last_price": 26.75}
-      ]
-    }
+  "version": 2,
+  "description": "Smoke-test session 09:15-09:50. Opening range 09:15-09:30, breakout candle 09:30-09:35, entries at 09:35, SENSEX stop at 09:40, NIFTY target at 09:45.",
+  "events": [
+    {"type": "option", "timestamp": "2026-01-02T09:15:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 9.0, "ask": 10.0, "last_price": 9.5},
+    {"type": "option", "timestamp": "2026-01-02T09:15:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 9.0, "ask": 10.0, "last_price": 9.5},
+    {"type": "option", "timestamp": "2026-01-02T09:15:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 19.0, "ask": 20.0, "last_price": 19.5},
+    {"type": "option", "timestamp": "2026-01-02T09:15:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 19.0, "ask": 20.0, "last_price": 19.5},
+    {"type": "option", "timestamp": "2026-01-02T09:20:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 9.5, "ask": 10.5, "last_price": 10.0},
+    {"type": "option", "timestamp": "2026-01-02T09:20:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 8.5, "ask": 9.5, "last_price": 9.0},
+    {"type": "option", "timestamp": "2026-01-02T09:20:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 18.0, "ask": 19.0, "last_price": 18.5},
+    {"type": "option", "timestamp": "2026-01-02T09:20:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 20.0, "ask": 21.0, "last_price": 20.5},
+    {"type": "candle", "timestamp": "2026-01-02T09:15:00+05:30", "closed_at": "2026-01-02T09:20:00+05:30", "index_name": "NIFTY", "open": 21995, "high": 22010, "low": 21980, "close": 22000, "volume": 100000},
+    {"type": "candle", "timestamp": "2026-01-02T09:15:00+05:30", "closed_at": "2026-01-02T09:20:00+05:30", "index_name": "SENSEX", "open": 72880, "high": 73000, "low": 72800, "close": 72900, "volume": 50000},
+    {"type": "option", "timestamp": "2026-01-02T09:25:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 9.5, "ask": 10.5, "last_price": 10.0},
+    {"type": "option", "timestamp": "2026-01-02T09:25:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 8.5, "ask": 9.5, "last_price": 9.0},
+    {"type": "option", "timestamp": "2026-01-02T09:25:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 17.5, "ask": 18.5, "last_price": 18.0},
+    {"type": "option", "timestamp": "2026-01-02T09:25:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 21.0, "ask": 22.0, "last_price": 21.5},
+    {"type": "candle", "timestamp": "2026-01-02T09:20:00+05:30", "closed_at": "2026-01-02T09:25:00+05:30", "index_name": "NIFTY", "open": 22000, "high": 22020, "low": 21990, "close": 22005, "volume": 110000},
+    {"type": "candle", "timestamp": "2026-01-02T09:20:00+05:30", "closed_at": "2026-01-02T09:25:00+05:30", "index_name": "SENSEX", "open": 72900, "high": 72950, "low": 72750, "close": 72840, "volume": 55000},
+    {"type": "option", "timestamp": "2026-01-02T09:30:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 9.0, "ask": 10.0, "last_price": 9.5},
+    {"type": "option", "timestamp": "2026-01-02T09:30:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 7.0, "ask": 8.0, "last_price": 7.5},
+    {"type": "option", "timestamp": "2026-01-02T09:30:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 14.0, "ask": 15.0, "last_price": 14.5},
+    {"type": "option", "timestamp": "2026-01-02T09:30:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 19.0, "ask": 20.0, "last_price": 19.5},
+    {"type": "candle", "timestamp": "2026-01-02T09:25:00+05:30", "closed_at": "2026-01-02T09:30:00+05:30", "index_name": "NIFTY", "open": 22005, "high": 22015, "low": 21985, "close": 22000, "volume": 105000},
+    {"type": "candle", "timestamp": "2026-01-02T09:25:00+05:30", "closed_at": "2026-01-02T09:30:00+05:30", "index_name": "SENSEX", "open": 72840, "high": 72920, "low": 72780, "close": 72810, "volume": 53000},
+    {"type": "option", "timestamp": "2026-01-02T09:35:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 13.5, "ask": 14.0, "last_price": 13.75},
+    {"type": "option", "timestamp": "2026-01-02T09:35:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 5.5, "ask": 6.0, "last_price": 5.75},
+    {"type": "option", "timestamp": "2026-01-02T09:35:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 10.0, "ask": 11.0, "last_price": 10.5},
+    {"type": "option", "timestamp": "2026-01-02T09:35:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 26.5, "ask": 27.0, "last_price": 26.75},
+    {"type": "candle", "timestamp": "2026-01-02T09:30:00+05:30", "closed_at": "2026-01-02T09:35:00+05:30", "index_name": "NIFTY", "open": 22000, "high": 22050, "low": 22000, "close": 22040, "volume": 220000},
+    {"type": "candle", "timestamp": "2026-01-02T09:30:00+05:30", "closed_at": "2026-01-02T09:35:00+05:30", "index_name": "SENSEX", "open": 72810, "high": 72820, "low": 72680, "close": 72720, "volume": 160000},
+    {"type": "option", "timestamp": "2026-01-02T09:40:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 16.0, "ask": 16.5, "last_price": 16.25},
+    {"type": "option", "timestamp": "2026-01-02T09:40:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 4.5, "ask": 5.0, "last_price": 4.75},
+    {"type": "option", "timestamp": "2026-01-02T09:40:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 16.0, "ask": 16.5, "last_price": 16.25},
+    {"type": "option", "timestamp": "2026-01-02T09:40:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 21.0, "ask": 21.5, "last_price": 21.25},
+    {"type": "candle", "timestamp": "2026-01-02T09:35:00+05:30", "closed_at": "2026-01-02T09:40:00+05:30", "index_name": "NIFTY", "open": 22040, "high": 22070, "low": 22030, "close": 22060, "volume": 180000},
+    {"type": "candle", "timestamp": "2026-01-02T09:35:00+05:30", "closed_at": "2026-01-02T09:40:00+05:30", "index_name": "SENSEX", "open": 72720, "high": 72730, "low": 72580, "close": 72600, "volume": 140000},
+    {"type": "option", "timestamp": "2026-01-02T09:45:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "CE", "bid": 18.5, "ask": 19.0, "last_price": 18.75},
+    {"type": "option", "timestamp": "2026-01-02T09:45:00+05:30", "index_name": "NIFTY", "expiry": "2026-01-08", "strike": 22000, "option_type": "PE", "bid": 3.5, "ask": 4.0, "last_price": 3.75},
+    {"type": "option", "timestamp": "2026-01-02T09:45:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "CE", "bid": 17.5, "ask": 18.0, "last_price": 17.75},
+    {"type": "option", "timestamp": "2026-01-02T09:45:00+05:30", "index_name": "SENSEX", "expiry": "2026-01-08", "strike": 72700, "option_type": "PE", "bid": 19.0, "ask": 19.5, "last_price": 19.25},
+    {"type": "candle", "timestamp": "2026-01-02T09:40:00+05:30", "closed_at": "2026-01-02T09:45:00+05:30", "index_name": "NIFTY", "open": 22060, "high": 22085, "low": 22050, "close": 22080, "volume": 120000},
+    {"type": "candle", "timestamp": "2026-01-02T09:40:00+05:30", "closed_at": "2026-01-02T09:45:00+05:30", "index_name": "SENSEX", "open": 72600, "high": 72760, "low": 72590, "close": 72750, "volume": 60000},
+    {"type": "candle", "timestamp": "2026-01-02T09:45:00+05:30", "closed_at": "2026-01-02T09:50:00+05:30", "index_name": "NIFTY", "open": 22080, "high": 22110, "low": 22075, "close": 22105, "volume": 125000},
+    {"type": "candle", "timestamp": "2026-01-02T09:45:00+05:30", "closed_at": "2026-01-02T09:50:00+05:30", "index_name": "SENSEX", "open": 72750, "high": 72800, "low": 72700, "close": 72780, "volume": 58000}
   ]
 }

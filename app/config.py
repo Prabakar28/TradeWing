@@ -41,7 +41,10 @@ class Settings:
     target_pct: float = float(os.getenv("TRADEWING_TARGET_PCT", "0.30"))
     max_daily_loss: float = float(os.getenv("TRADEWING_MAX_DAILY_LOSS", "1000"))
     max_position_quantity: int = int(os.getenv("TRADEWING_MAX_POSITION_QUANTITY", "1"))
-    replay_delay_seconds: float = float(os.getenv("TRADEWING_REPLAY_DELAY_SECONDS", "0.05"))
+    # Replay speed as a multiple of market time: 60 plays 5 market minutes in 5 seconds; 0 = no waiting.
+    replay_speed: float = 600
+    # "random": every new replay plays a freshly generated day; "fixture": the fixture file.
+    replay_source: str = "random"
     trading_mode: str = os.getenv("TRADEWING_TRADING_MODE", "paper")
     market_data_provider: str = os.getenv("TRADEWING_MARKET_DATA_PROVIDER", "replay")
     angel_api_key: str = os.getenv("ANGEL_API_KEY", "")
@@ -54,6 +57,11 @@ class Settings:
     )
     angel_option_strike_window: int = int(os.getenv("ANGEL_OPTION_STRIKE_WINDOW", "5"))
     config_file: Path = Path(os.getenv("TRADEWING_CONFIG_FILE", str(DEFAULT_CONFIG_FILE)))
+    # Live feed only: connect and disconnect on their own around market hours (IST).
+    auto_start: bool = True
+    connect_time: str = "09:00"
+    disconnect_time: str = "15:35"
+    market_holidays: tuple[str, ...] = ()
 
 
 def get_settings() -> Settings:
@@ -61,8 +69,12 @@ def get_settings() -> Settings:
     angel = config.get("angel_one", {})
     strategy = config.get("strategy", {})
     risk = config.get("risk", {})
-    if not isinstance(angel, dict) or not isinstance(strategy, dict) or not isinstance(risk, dict):
-        raise ValueError("angel_one, strategy, and risk config sections must be JSON objects")
+    schedule = config.get("schedule", {})
+    if not all(isinstance(section, dict) for section in (angel, strategy, risk, schedule)):
+        raise ValueError("angel_one, strategy, risk, and schedule config sections must be JSON objects")
+    holidays = schedule.get("market_holidays", [])
+    if not isinstance(holidays, list):
+        raise ValueError("schedule.market_holidays must be a list of YYYY-MM-DD dates")
     return Settings(
         database_url=str(_value(config, "database_url", "TRADEWING_DATABASE_URL", "sqlite:///./tradewing.db")),
         fixture_path=Path(_value(config, "fixture_path", "TRADEWING_FIXTURE_PATH", str(ROOT_DIR / "data" / "fixtures" / "replay.json"))),
@@ -72,7 +84,8 @@ def get_settings() -> Settings:
         target_pct=float(_value(risk, "target_pct", "TRADEWING_TARGET_PCT", 0.30)),
         max_daily_loss=float(_value(risk, "max_daily_loss", "TRADEWING_MAX_DAILY_LOSS", 1000)),
         max_position_quantity=int(_value(risk, "max_position_quantity", "TRADEWING_MAX_POSITION_QUANTITY", 1)),
-        replay_delay_seconds=float(_value(config, "replay_delay_seconds", "TRADEWING_REPLAY_DELAY_SECONDS", 0.05)),
+        replay_speed=float(_value(config, "replay_speed", "TRADEWING_REPLAY_SPEED", 600)),
+        replay_source=_replay_source(_value(config, "replay_source", "TRADEWING_REPLAY_SOURCE", "random")),
         trading_mode=str(_value(config, "trading_mode", "TRADEWING_TRADING_MODE", "paper")),
         market_data_provider=str(_value(config, "market_data_provider", "TRADEWING_MARKET_DATA_PROVIDER", "replay")),
         angel_api_key=str(_value(angel, "api_key", "ANGEL_API_KEY", "")),
@@ -82,4 +95,32 @@ def get_settings() -> Settings:
         angel_instrument_master_url=str(_value(angel, "instrument_master_url", "ANGEL_INSTRUMENT_MASTER_URL", "https://margincalculator.angelone.in/OpenAPI_File/files/OpenAPIScripMaster.json")),
         angel_option_strike_window=int(_value(angel, "option_strike_window", "ANGEL_OPTION_STRIKE_WINDOW", 5)),
         config_file=config_file,
+        auto_start=_as_bool(_value(schedule, "auto_start", "TRADEWING_AUTO_START", True)),
+        connect_time=_hhmm(_value(schedule, "connect_time", "TRADEWING_CONNECT_TIME", "09:00")),
+        disconnect_time=_hhmm(_value(schedule, "disconnect_time", "TRADEWING_DISCONNECT_TIME", "15:35")),
+        market_holidays=tuple(str(day) for day in holidays),
     )
+
+
+def _replay_source(value) -> str:
+    source = str(value).strip().lower()
+    if source not in {"random", "fixture"}:
+        raise ValueError(f"replay_source must be 'random' or 'fixture', got {value!r}")
+    return source
+
+
+def _as_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _hhmm(value) -> str:
+    text = str(value).strip()
+    try:
+        hours, minutes = (int(part) for part in text.split(":"))
+    except ValueError as exc:
+        raise ValueError(f"schedule times must look like HH:MM, got {text!r}") from exc
+    if not (0 <= hours < 24 and 0 <= minutes < 60):
+        raise ValueError(f"schedule time out of range: {text!r}")
+    return f"{hours:02d}:{minutes:02d}"

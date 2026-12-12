@@ -12,6 +12,20 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+class Run(Base):
+    """One replay or one live trading day. Every signal, order, position, trade and event belongs to a run."""
+
+    __tablename__ = "runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), index=True)  # replay | live | legacy
+    label: Mapped[str] = mapped_column(String(128))
+    market_date: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
+    started_at: Mapped[str] = mapped_column(String(64), default=utc_now_iso)
+    ended_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="running", index=True)  # running | completed | stopped
+
+
 class MarketCandle(Base):
     __tablename__ = "market_candles"
     __table_args__ = (UniqueConstraint("timestamp", "index_name", name="uq_candle_timestamp_index"),)
@@ -58,6 +72,7 @@ class Signal(Base):
     __tablename__ = "signals"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     timestamp: Mapped[str] = mapped_column(String(64), index=True)
     index_name: Mapped[str] = mapped_column(String(32), index=True)
     direction: Mapped[str] = mapped_column(String(8))
@@ -71,6 +86,7 @@ class Order(Base):
     __tablename__ = "orders"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     client_order_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     position_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     timestamp: Mapped[str] = mapped_column(String(64), index=True)
@@ -100,6 +116,7 @@ class Position(Base):
     __tablename__ = "positions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     index_name: Mapped[str] = mapped_column(String(32), index=True)
     option_symbol: Mapped[str] = mapped_column(String(128))
     option_type: Mapped[str] = mapped_column(String(2))
@@ -121,6 +138,7 @@ class Trade(Base):
     __tablename__ = "trades"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     position_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)
     index_name: Mapped[str] = mapped_column(String(32), index=True)
     option_symbol: Mapped[str] = mapped_column(String(128))
@@ -138,6 +156,7 @@ class Event(Base):
     __tablename__ = "events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     timestamp: Mapped[str] = mapped_column(String(64), index=True)
     event_type: Mapped[str] = mapped_column(String(32), index=True)
     message: Mapped[str] = mapped_column(Text)
