@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from .broker import MockBrokerAdapter
 from .candles import CandleBuilder
 from .config import Settings
-from .interfaces import CandleClosed, IndexQuote, MarketEvent, OptionQuoteData, OrderRequest, SignalDecision
+from .interfaces import CandleClosed, FeedStatus, IndexQuote, MarketEvent, OptionQuoteData, OrderRequest, SignalDecision
 from .journal import SqlTradeJournal
-from .models import Fill, Order, Position, Trade
+from .models import Fill, Order, Position, StrategyDayState, Trade
 from .risk import DefaultRiskManager
 from .strategy import ORBStrategy, parse_timestamp
 
@@ -42,6 +42,11 @@ class TradingEngine:
         self._lock = threading.RLock()
         self.run_id: int | None = None
         self._open_symbols: set[str] = set()
+        # Set by FeedStatus heartbeats from a live feed; replay never sends them.
+        self.feed_healthy = True
+        self.feed_reason = ""
+        # (index, day, kind) of entry skips already recorded, so retries stay quiet.
+        self._recorded_skips: set[tuple[str, str, str]] = set()
 
     def reset(self) -> None:
         """Clear in-memory market state. Stored records are never touched."""
@@ -52,7 +57,11 @@ class TradingEngine:
             self.last_event_time = None
             self.processed_events = 0
             self.system_status = "idle"
+            self.feed_healthy = True
+            self.feed_reason = ""
+            self._recorded_skips.clear()
             self._open_symbols = self._load_open_symbols()
+            self._load_day_state()
 
     def start_run(self, kind: str, label: str, market_date: str | None = None, resume_run_id: int | None = None) -> int:
         """Begin a new run (or continue ``resume_run_id``) with fresh strategy and candle state.
@@ -93,6 +102,9 @@ class TradingEngine:
             if self.run_id is None:
                 kind = "live" if self.settings.market_data_provider == "angel_one" else "replay"
                 self.start_run(kind, f"{kind.title()} run")
+            if isinstance(event, FeedStatus):
+                self._on_feed_status(event)
+                return
             self.processed_events += 1
             self.system_status = "running"
             if isinstance(event, CandleClosed):
@@ -108,7 +120,7 @@ class TradingEngine:
             self.last_event_time = moment
 
             for candle_closed in closed:
-                self._on_candle_closed(candle_closed)
+                self._on_candle_closed(candle_closed, moment)
 
             if not self._open_symbols:
                 return
@@ -117,15 +129,36 @@ class TradingEngine:
             elif isinstance(event, OptionQuoteData) and event.symbol in self._open_symbols:
                 self._check_exits(moment, symbol=event.symbol)
 
-    def _on_candle_closed(self, closed: CandleClosed) -> None:
+    def _on_feed_status(self, status: FeedStatus) -> None:
+        """Track feed health and run the timed square-off, even when no prices arrive."""
+        if status.healthy != self.feed_healthy:
+            with self.session_factory() as session:
+                event_type = "FEED_UP" if status.healthy else "FEED_DOWN"
+                message = "prices flowing again; entries allowed" if status.healthy else f"feed unhealthy ({status.reason}); new entries paused"
+                self.journal.event(session, event_type, message, {"reason": status.reason}, not status.healthy, run_id=self.run_id)
+                session.commit()
+        self.feed_healthy = status.healthy
+        self.feed_reason = status.reason
+        if self._open_symbols and parse_timestamp(status.timestamp).time().replace(tzinfo=None) >= SQUARE_OFF_TIME:
+            self._check_exits(status.timestamp)
+
+    def _on_candle_closed(self, closed: CandleClosed, now: str) -> None:
         with self.session_factory() as session:
             self.journal.record_candle(session, closed.candle)
+            in_opening_range = self._in_opening_range(closed.candle.timestamp)
             decision = self.strategy.on_candle(closed.candle)
+            if in_opening_range:
+                self._save_day_state(session)
             if decision:
                 # The strategy saw the candle that started at candle.timestamp, but the
                 # earliest moment anything can be done about it is when it closed.
-                self._handle_signal(session, replace(decision, timestamp=closed.closed_at), closed.candle.close)
+                self._handle_signal(session, replace(decision, timestamp=closed.closed_at), closed.candle.close, now)
             session.commit()
+
+    def _in_opening_range(self, candle_start: str) -> bool:
+        moment = parse_timestamp(candle_start).time()
+        minutes = moment.hour * 60 + moment.minute
+        return 9 * 60 + 15 <= minutes < 9 * 60 + 15 + self.settings.opening_range_minutes
 
     def _check_exits(self, moment: str, symbol: str | None = None) -> None:
         current_time = parse_timestamp(moment).time().replace(tzinfo=None)
@@ -150,23 +183,37 @@ class TradingEngine:
                     self._close_position(session, position, quote, moment, reason)
             session.commit()
 
-    def _handle_signal(self, session, decision: SignalDecision, underlying_price: float) -> None:
+    def _handle_signal(self, session, decision: SignalDecision, underlying_price: float, now: str | None = None) -> None:
         realized_pnl = self._realized_pnl(session, decision.timestamp[:10], self.run_id)
         open_positions = [
             {"index_name": position.index_name, "status": position.status}
             for position in self.journal.open_positions(session, self.run_id)
         ]
         allowed, reason = self.risk.validate_entry(decision.index_name, open_positions, realized_pnl)
-        signal = self.journal.record_signal(session, decision, "ACCEPTED" if allowed else "BLOCKED", run_id=self.run_id)
+        option_type = "CE" if decision.direction == "UP" else "PE"
+        quote = None
+        skip = None
+        if allowed:
+            quote = self._select_atm_quote(tuple(self.quote_book.values()), decision.index_name, option_type, underlying_price)
+            skip = self._entry_problem(decision, quote, underlying_price, now or decision.timestamp)
+            if skip:
+                key = (decision.index_name, self._session_date(decision), skip[0])
+                if key in self._recorded_skips:
+                    return  # same problem as last candle; already recorded, retry quietly
+                self._recorded_skips.add(key)
+        signal = self.journal.record_signal(session, decision, "ACCEPTED" if allowed and not skip else "BLOCKED", run_id=self.run_id)
         if not allowed:
             self.journal.event(session, "RISK_BLOCK", reason, {"signal_id": signal.id, "index_name": decision.index_name}, run_id=self.run_id)
+            if not self.risk.check_daily_limits(realized_pnl)[0]:
+                # Out of risk for the day: no point retrying this index on later candles.
+                self._mark_traded(session, decision)
             return
 
-        option_type = "CE" if decision.direction == "UP" else "PE"
-        quote = self._select_atm_quote(tuple(self.quote_book.values()), decision.index_name, option_type, underlying_price)
-        if quote is None:
-            signal.status = "BLOCKED"
-            self.journal.event(session, "SIGNAL_BLOCKED", "no matching option quote", {"index_name": decision.index_name}, run_id=self.run_id)
+        if skip:
+            # Not marked as traded: the next candle that still closes beyond the range retries.
+            self.journal.event(
+                session, "SIGNAL_BLOCKED", skip[1], {"index_name": decision.index_name, "kind": skip[0]}, run_id=self.run_id
+            )
             return
 
         entry_request = OrderRequest(
@@ -175,7 +222,8 @@ class TradingEngine:
             index_name=decision.index_name,
             option_symbol=quote.symbol,
             side="BUY",
-            quantity=self.settings.max_position_quantity,
+            # max_position_quantity counts lots; the exchange quantity is lots x lot size.
+            quantity=self.settings.max_position_quantity * max(1, quote.lot_size),
             requested_price=quote.ask,
             role="ENTRY",
             reason=decision.reason,
@@ -220,6 +268,7 @@ class TradingEngine:
         session.add(position)
         session.flush()
         self._open_symbols.add(position.option_symbol)
+        self._mark_traded(session, decision)
         for role, price in (("STOP", position.stop_price), ("TARGET", position.target_price)):
             session.add(
                 Order(
@@ -322,6 +371,76 @@ class TradingEngine:
                         closed += 1
                 session.commit()
             return closed
+
+    def _entry_problem(
+        self, decision: SignalDecision, quote: OptionQuoteData | None, underlying: float, now: str
+    ) -> tuple[str, str] | None:
+        """(kind, message) explaining why an entry must be skipped right now, or None if it may go ahead."""
+        if not self.feed_healthy:
+            return "feed_down", f"feed unhealthy ({self.feed_reason or 'no reason given'})"
+        max_age = self.settings.max_quote_age_seconds
+        late = (parse_timestamp(now) - parse_timestamp(decision.timestamp)).total_seconds()
+        if late > max_age:
+            return "late_candle", f"breakout candle closed {late:.0f}s ago (prices were delayed); not chasing it"
+        if quote is None:
+            return "no_quote", "no matching option quote"
+        age = (parse_timestamp(now) - parse_timestamp(quote.timestamp)).total_seconds()
+        if age > max_age:
+            return "stale_quote", f"option quote for {quote.symbol} is {age:.0f}s old (limit {max_age:.0f}s)"
+        step = self._strike_step(decision.index_name)
+        if step > 0 and abs(quote.strike - underlying) > step * 1.01:
+            distance = abs(quote.strike - underlying)
+            return "far_strike", f"nearest {quote.option_type} strike {quote.strike:g} is {distance:.0f} from spot {underlying:.2f}; strikes have not caught up"
+        if quote.ask <= 0 or quote.bid <= 0:
+            return "no_market", f"no two-sided market for {quote.symbol}"
+        return None
+
+    def _strike_step(self, index_name: str) -> float:
+        strikes = sorted({quote.strike for quote in self.quote_book.values() if quote.index_name == index_name})
+        gaps = [b - a for a, b in zip(strikes, strikes[1:]) if b > a]
+        return min(gaps) if gaps else 0.0
+
+    def _mark_traded(self, session, decision: SignalDecision) -> None:
+        self.strategy.mark_traded(decision.index_name, self._session_date(decision))
+        self._save_day_state(session)
+
+    @staticmethod
+    def _session_date(decision: SignalDecision) -> str:
+        return parse_timestamp(decision.timestamp).date().isoformat()
+
+    def _save_day_state(self, session) -> None:
+        if self.run_id is None:
+            return
+        for row in self.strategy.export_state():
+            stored = session.execute(
+                select(StrategyDayState).where(
+                    StrategyDayState.run_id == self.run_id,
+                    StrategyDayState.index_name == row["index_name"],
+                    StrategyDayState.session_date == row["session_date"],
+                )
+            ).scalar_one_or_none()
+            if stored is None:
+                stored = StrategyDayState(run_id=self.run_id, index_name=row["index_name"], session_date=row["session_date"])
+                session.add(stored)
+            stored.range_high = row["range_high"]
+            stored.range_low = row["range_low"]
+            stored.traded = row["traded"]
+
+    def _load_day_state(self) -> None:
+        if self.run_id is None:
+            return
+        with self.session_factory() as session:
+            rows = session.execute(select(StrategyDayState).where(StrategyDayState.run_id == self.run_id)).scalars().all()
+            self.strategy.load_state([
+                {
+                    "index_name": row.index_name,
+                    "session_date": row.session_date,
+                    "range_high": row.range_high,
+                    "range_low": row.range_low,
+                    "traded": row.traded,
+                }
+                for row in rows
+            ])
 
     def _load_open_symbols(self) -> set[str]:
         if self.run_id is None:

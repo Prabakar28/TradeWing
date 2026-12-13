@@ -10,6 +10,15 @@ def parse_timestamp(value: str) -> datetime:
 
 
 class ORBStrategy:
+    """Opening range breakout, one trade per index per day.
+
+    A breakout candle produces a signal every time it closes beyond the range until the
+    engine reports a filled entry (``mark_traded``). A signal the engine had to skip
+    (stale prices, feed down, no suitable strike) is therefore retried on the next
+    candle instead of using up the day. ``export_state``/``load_state`` let the engine
+    save the range and the traded flag, so a restart mid-day carries on correctly.
+    """
+
     def __init__(self, opening_range_minutes: int = 15, candle_interval_minutes: int = 5):
         self.opening_range_minutes = opening_range_minutes
         self.candle_interval_minutes = candle_interval_minutes
@@ -22,6 +31,33 @@ class ORBStrategy:
 
     def on_candle(self, candle: Candle) -> SignalDecision | None:
         return self.generate_signal(candle)
+
+    def mark_traded(self, index_name: str, session_date: str) -> None:
+        self._traded_sessions.add((index_name, session_date))
+
+    def is_traded(self, index_name: str, session_date: str) -> bool:
+        return (index_name, session_date) in self._traded_sessions
+
+    def export_state(self) -> list[dict]:
+        keys = set(self._ranges) | self._traded_sessions
+        return [
+            {
+                "index_name": index_name,
+                "session_date": session_date,
+                "range_high": self._ranges.get((index_name, session_date), {}).get("high"),
+                "range_low": self._ranges.get((index_name, session_date), {}).get("low"),
+                "traded": (index_name, session_date) in self._traded_sessions,
+            }
+            for index_name, session_date in sorted(keys)
+        ]
+
+    def load_state(self, rows: list[dict]) -> None:
+        for row in rows:
+            key = (row["index_name"], row["session_date"])
+            if row.get("range_high") is not None and row.get("range_low") is not None:
+                self._ranges[key] = {"high": row["range_high"], "low": row["range_low"]}
+            if row.get("traded"):
+                self._traded_sessions.add(key)
 
     def generate_signal(self, candle: Candle) -> SignalDecision | None:
         timestamp = parse_timestamp(candle.timestamp)
@@ -50,7 +86,6 @@ class ORBStrategy:
 
         opening_range = self._ranges[session_key]
         if candle.close > opening_range["high"]:
-            self._traded_sessions.add(session_key)
             return SignalDecision(
                 timestamp=candle.timestamp,
                 index_name=candle.index_name,
@@ -60,7 +95,6 @@ class ORBStrategy:
                 range_low=opening_range["low"],
             )
         if candle.close < opening_range["low"]:
-            self._traded_sessions.add(session_key)
             return SignalDecision(
                 timestamp=candle.timestamp,
                 index_name=candle.index_name,

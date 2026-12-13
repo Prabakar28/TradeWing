@@ -18,5 +18,12 @@ def test_orb_waits_for_range_and_emits_one_signal_per_index():
     breakout = [d for c in by_start["09:30"] if (d := strategy.on_candle(c))]
     assert {(signal.index_name, signal.direction) for signal in breakout} == {("NIFTY", "UP"), ("SENSEX", "DOWN")}
 
+    # Until the engine reports a filled entry, a candle that still closes beyond the
+    # range signals again (a skipped entry is retried) ...
+    assert strategy.on_candle(by_start["09:35"][0]) is not None
+
+    # ... and once the trade is marked, that index is done for the day.
+    for signal in breakout:
+        strategy.mark_traded(signal.index_name, signal.timestamp[:10])
     later = [c for start in ("09:35", "09:40", "09:45") for c in by_start[start]]
     assert all(strategy.on_candle(candle) is None for candle in later)

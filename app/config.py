@@ -55,7 +55,14 @@ class Settings:
         "ANGEL_INSTRUMENT_MASTER_URL",
         "https://margincalculator.angelone.in/OpenAPI_File/files/OpenAPIScripMaster.json",
     )
-    angel_option_strike_window: int = int(os.getenv("ANGEL_OPTION_STRIKE_WINDOW", "5"))
+    # Strikes subscribed on EACH side of the at-the-money strike; the window follows the index.
+    angel_option_strike_window: int = int(os.getenv("ANGEL_OPTION_STRIKE_WINDOW", "10"))
+    # On expiry day: "next_expiry" trades the following expiry, "same_expiry" keeps the expiring one.
+    expiry_day_rule: str = "next_expiry"
+    # Live safety: skip an entry when its option quote (or the breakout candle) is older than this.
+    max_quote_age_seconds: float = 15
+    # Live safety: the feed counts as down after this long without any price during market hours.
+    feed_stale_seconds: float = 20
     config_file: Path = Path(os.getenv("TRADEWING_CONFIG_FILE", str(DEFAULT_CONFIG_FILE)))
     # Live feed only: connect and disconnect on their own around market hours (IST).
     auto_start: bool = True
@@ -93,13 +100,23 @@ def get_settings() -> Settings:
         angel_pin=str(_value(angel, "pin", "ANGEL_PIN", "")),
         angel_totp_secret=str(_value(angel, "totp_secret", "ANGEL_TOTP_SECRET", "")),
         angel_instrument_master_url=str(_value(angel, "instrument_master_url", "ANGEL_INSTRUMENT_MASTER_URL", "https://margincalculator.angelone.in/OpenAPI_File/files/OpenAPIScripMaster.json")),
-        angel_option_strike_window=int(_value(angel, "option_strike_window", "ANGEL_OPTION_STRIKE_WINDOW", 5)),
+        angel_option_strike_window=int(_value(angel, "option_strike_window", "ANGEL_OPTION_STRIKE_WINDOW", 10)),
+        expiry_day_rule=_expiry_day_rule(_value(angel, "expiry_day_rule", "ANGEL_EXPIRY_DAY_RULE", "next_expiry")),
+        max_quote_age_seconds=float(_value(risk, "max_quote_age_seconds", "TRADEWING_MAX_QUOTE_AGE_SECONDS", 15)),
+        feed_stale_seconds=float(_value(angel, "feed_stale_seconds", "ANGEL_FEED_STALE_SECONDS", 20)),
         config_file=config_file,
         auto_start=_as_bool(_value(schedule, "auto_start", "TRADEWING_AUTO_START", True)),
         connect_time=_hhmm(_value(schedule, "connect_time", "TRADEWING_CONNECT_TIME", "09:00")),
         disconnect_time=_hhmm(_value(schedule, "disconnect_time", "TRADEWING_DISCONNECT_TIME", "15:35")),
         market_holidays=tuple(str(day) for day in holidays),
     )
+
+
+def _expiry_day_rule(value) -> str:
+    rule = str(value).strip().lower()
+    if rule not in {"next_expiry", "same_expiry"}:
+        raise ValueError(f"expiry_day_rule must be 'next_expiry' or 'same_expiry', got {value!r}")
+    return rule
 
 
 def _replay_source(value) -> str:

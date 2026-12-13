@@ -25,6 +25,8 @@ class OptionQuoteData:
     bid: float
     ask: float
     last_price: float
+    # Units per lot from the exchange (NIFTY 75, SENSEX 20, ...). 1 for practice data.
+    lot_size: int = 1
 
     @property
     def symbol(self) -> str:
@@ -49,7 +51,21 @@ class CandleClosed:
     closed_at: str
 
 
-MarketEvent = IndexQuote | OptionQuoteData | CandleClosed
+@dataclass(frozen=True)
+class FeedStatus:
+    """Heartbeat from a live feed, sent every few seconds whether or not prices arrive.
+
+    ``healthy`` is False while the feed is disconnected or has gone quiet during market
+    hours; the engine stops new entries until it is True again. ``timestamp`` is the
+    wall-clock time in IST, which also drives the timed 15:15 square-off.
+    """
+
+    timestamp: str
+    healthy: bool
+    reason: str = ""
+
+
+MarketEvent = IndexQuote | OptionQuoteData | CandleClosed | FeedStatus
 
 
 @dataclass(frozen=True)

@@ -32,6 +32,7 @@ def test_live_feed_emits_index_and_option_prices_without_network():
         "26000": Instrument("26000", "NIFTY", "NIFTY", "NSE", ""),
         "40000": Instrument("40000", "NIFTY08JAN2623000CE", "NIFTY", "NFO", "OPTIDX", date(2026, 1, 8), 23000, "CE"),
     }
+    provider._index_tokens = {"NIFTY": "26000"}
     emitted = []
     provider.subscribe(emitted.append)
 

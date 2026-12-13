@@ -26,6 +26,21 @@ class Run(Base):
     status: Mapped[str] = mapped_column(String(16), default="running", index=True)  # running | completed | stopped
 
 
+class StrategyDayState(Base):
+    """The opening range and traded flag of one index on one day, so a restart resumes the day."""
+
+    __tablename__ = "strategy_day_state"
+    __table_args__ = (UniqueConstraint("run_id", "index_name", "session_date", name="uq_strategy_day_state"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int] = mapped_column(Integer, index=True)
+    index_name: Mapped[str] = mapped_column(String(32))
+    session_date: Mapped[str] = mapped_column(String(16))
+    range_high: Mapped[float | None] = mapped_column(Float, nullable=True)
+    range_low: Mapped[float | None] = mapped_column(Float, nullable=True)
+    traded: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class MarketCandle(Base):
     __tablename__ = "market_candles"
     __table_args__ = (UniqueConstraint("timestamp", "index_name", name="uq_candle_timestamp_index"),)
