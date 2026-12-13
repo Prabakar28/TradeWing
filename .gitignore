@@ -8,3 +8,7 @@ venv/
 .env.*
 tradewing.local.json
 .DS_Store
+
+# Downloaded market history and the Upstox token cache
+data/history/
+data/backtests/

@@ -110,3 +110,45 @@ To return to the deterministic fixture replay, edit `tradewing.local.json` and s
 ```json
 "market_data_provider": "replay"
 ```
+
+## Historical data for backtesting (Upstox)
+
+`python -m app.history` downloads 1-minute NIFTY/SENSEX candles and expired option candles from Upstox into Parquet files under `data/history/` (ignored by Git), and queries them with DuckDB.
+
+1. Create an app at <https://account.upstox.com/developer/apps>. Set its redirect URL to `http://127.0.0.1:8000/upstox/callback`; the page doesn't need to load.
+2. Add an `upstox` section to `tradewing.local.json` (see the example file): `api_key` and `api_secret`. Add `pin` and `totp_secret` too if you want headless TOTP login, which revokes other tokens for the app.
+3. Run:
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 -m app.history login                  # browser login; token valid until 03:30 IST
+python3 -m app.history index --from 2022-01-01
+python3 -m app.history options --strikes 10
+python3 -m app.history status
+python3 -m app.history sql "SELECT index_name, count(*) FROM option_candles GROUP BY 1"
+```
+
+- **Index candles** are free on any Upstox plan. 1-minute data starts in January 2022, with one month per request.
+- **Expired option candles** need an **Upstox Plus** plan. Upstox only lists about the last six months of expiries, so rerun `options` regularly (e.g. weekly) to keep building history.
+- For each expiry, only the days it was the nearest expiry are downloaded, and only strikes within `--strikes` steps of the index's range over those days.
+- Downloads resume: finished units are recorded in `data/history/manifest.jsonl` and skipped. The current month's index file is refreshed on every run.
+- Requests stay under 90% of Upstox's limits (50/s, 500/min, 2,000 per 30 min). A full six months of options for both indices takes roughly an hour, mostly because of the 30-minute cap.
+
+Layout: `index/<INDEX>/<YYYY-MM>.parquet`, `options/<INDEX>/<expiry>/<CE|PE>_<strike>.parquet`, `contracts/<INDEX>/<expiry>.parquet` (lot size, symbol, key). In Python, `HistoryDB("data/history")` gives the DuckDB views `index_candles`, `option_candles` and `contracts`, plus `index_day`, `options_day`, `nearest_expiry` and `coverage`.
+
+## Backtesting
+
+`python -m app.backtest` replays the downloaded history day by day through the same `TradingEngine` the dashboard uses, then prices each trade per lot, after charges.
+
+```bash
+python3 -m app.backtest --from 2026-06-01 --to 2026-11-30
+python3 -m app.backtest --from 2026-06-01 --to 2026-11-30 --orb 15,30 --stop 0.2,0.3 --target 0.3,0.5   # sweep
+```
+
+- **How bars are replayed:** each 1-minute bar becomes four prices. Index bars go open → low → high → close for an up bar and open → high → low → close for a down bar. Option bars always visit the low before the high, so a bar that touches both the stop and the target counts as a stop.
+- **Fills and costs:** candles have no bid/ask, so `--spread` (default 0.5% of price) is modelled around each price. Entries fill at the ask and exits at the bid. Brokerage, STT, exchange fees, SEBI fees, stamp duty and GST come from `app/backtest/costs.py`; check them against your broker. `--no-costs` turns them off.
+- **Lot sizes:** P&L uses the lot size from each expiry's contract list, times `--lots`.
+- **Output:** each run writes `report.md`, `summary.json`, `trades.csv`, `days.csv`, `signals.csv` and the engine's `backtest.db` to `data/backtests/<time>-<name>/`.
+- **Metrics:** hit rate (net P&L above zero), average win and loss, expectancy, profit factor, max drawdown, losing streak. Breakdowns cover exit reason, index, direction, weekday, expiry day vs other days and entry hour, plus monthly P&L.
+- **Missing data:** days without option data for an index are listed as warnings. Signals on those days are blocked, not traded.
+- **Avoiding overfitting:** keep the last few months out of any sweep and confirm the chosen settings on them.

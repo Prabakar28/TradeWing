@@ -28,5 +28,12 @@
     "totp_secret": "",
     "instrument_master_url": "https://margincalculator.angelone.in/OpenAPI_File/files/OpenAPIScripMaster.json",
     "option_strike_window": 5
+  },
+  "upstox": {
+    "api_key": "",
+    "api_secret": "",
+    "redirect_uri": "http://127.0.0.1:8000/upstox/callback",
+    "pin": "",
+    "totp_secret": ""
   }
 }
