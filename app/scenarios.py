@@ -6,7 +6,14 @@ target, a false breakout that hits the stop, no breakout at all, and so on), and
 prices come from Black-Scholes, so premiums, theta and the bid/ask spread behave the way
 the engine's stop and target expect.
 
-The same seed always produces the same day, so any run can be reproduced.
+Two difficulty levels use the same five setups:
+
+* ``medium``: steady trends and a tight bid/ask spread.
+* ``hard``: noisy price action. Volatility is doubled, fake breakouts poke through the
+  opening range and close back inside, winners dip towards the stop before reaching the
+  target, losers first move the right way before reversing, and spreads are wider.
+
+The same seed and difficulty always produce the same day, so any run can be reproduced.
 """
 
 from __future__ import annotations
@@ -50,11 +57,30 @@ SETUPS = {
 
 
 @dataclass(frozen=True)
+class Difficulty:
+    label: str
+    description: str
+    step_mult: float      # index volatility relative to medium
+    ramp_noise: float     # noise on trending moves, as a multiple of the step
+    spread_pct: float     # option bid/ask spread as a share of the premium
+    min_spread: float
+    fakeouts: int         # wicks beyond the opening range that close back inside
+    shakeouts: bool       # winners dip before the target, losers rally before the stop
+
+
+DIFFICULTIES = {
+    "medium": Difficulty("Medium", "Steady trends, tight spreads", 1.0, 0.6, 0.004, 0.10, 0, False),
+    "hard": Difficulty("Hard", "Noisy: fake breakouts, shakeouts, wider spreads", 2.0, 0.9, 0.009, 0.20, 3, True),
+}
+
+
+@dataclass(frozen=True)
 class GeneratedDay:
     seed: int
     market_date: date
     setups: dict[str, tuple[str, str]]  # index -> (setup name, "UP"/"DOWN"/"-")
     events: list[MarketEvent]
+    difficulty: str = "medium"
 
     @property
     def summary(self) -> str:
@@ -88,8 +114,8 @@ def _tick(value: float, up: bool) -> float:
     return round(max(ticks, 1) * 0.05, 2)
 
 
-def quote_prices(mid: float) -> tuple[float, float]:
-    spread = max(0.10, mid * 0.004)
+def quote_prices(mid: float, spread_pct: float = 0.004, min_spread: float = 0.10) -> tuple[float, float]:
+    spread = max(min_spread, mid * spread_pct)
     return _tick(mid - spread / 2, up=False), _tick(mid + spread / 2, up=True)
 
 
@@ -98,6 +124,8 @@ class _Pricer:
     expiry: date
     iv: float
     market_date: date
+    spread_pct: float = 0.004
+    min_spread: float = 0.10
 
     def years_left(self, minute: int) -> float:
         # Calendar days to expiry plus the part of today still to trade.
@@ -108,7 +136,7 @@ class _Pricer:
         return bs_price(spot, strike, self.years_left(minute), self.iv, option_type)
 
     def bid_ask(self, spot: float, strike: float, option_type: str, minute: int) -> tuple[float, float]:
-        return quote_prices(self.mid(spot, strike, option_type, minute))
+        return quote_prices(self.mid(spot, strike, option_type, minute), self.spread_pct, self.min_spread)
 
     def spot_for_bid(self, target_bid: float, strike: float, option_type: str, minute: int, guess: float) -> float:
         """Index level at which the option's bid reaches ``target_bid`` (bisection)."""
@@ -138,14 +166,31 @@ def _walk_inside(rng: random.Random, start: float, low: float, high: float, minu
     return prices
 
 
-def _ramp(rng: random.Random, start: float, end: float, minutes: int, step: float) -> list[float]:
+def _ramp(rng: random.Random, start: float, end: float, minutes: int, step: float, noise_mult: float = 0.6) -> list[float]:
     """Move from start to end over ``minutes`` with noise; finish exactly at ``end``."""
     prices = []
     for i in range(1, minutes + 1):
         base = start + (end - start) * i / minutes
-        noise = rng.gauss(0, step * 0.6) if i < minutes else 0
+        noise = rng.gauss(0, step * noise_mult) if i < minutes else 0
         prices.append(base + noise)
     return prices
+
+
+def _add_fakeouts(
+    rng: random.Random, path: list[float], first_minute: int, end_minute: int,
+    low: float, high: float, spot: float, count: int,
+) -> None:
+    """Spike beyond the opening range inside a candle, closing back inside.
+
+    The strategy only acts on a candle's close, so these wicks never trigger an entry,
+    but they look like breakouts while the candle is forming.
+    """
+    candles = [m for m in range(first_minute, end_minute - CANDLE_MINUTES + 1, CANDLE_MINUTES)]
+    for candle_start in rng.sample(candles, min(count, len(candles))):
+        wick = candle_start + rng.randint(1, CANDLE_MINUTES - 2)  # never the candle's closing minute
+        edge = high if rng.random() < 0.5 else low
+        side = 1 if edge == high else -1
+        path[wick] = edge + side * spot * rng.uniform(0.0003, 0.0009)
 
 
 def _index_path(
@@ -157,8 +202,10 @@ def _index_path(
     strikes: list[float],
     stop_pct: float,
     target_pct: float,
+    style: Difficulty = DIFFICULTIES["medium"],
 ) -> list[float]:
-    step = spot * 0.00018
+    step = spot * 0.00018 * style.step_mult
+    noise = style.ramp_noise
     half_width = spot * rng.uniform(0.0012, 0.0022)
     low, high = spot - half_width, spot + half_width
 
@@ -170,6 +217,8 @@ def _index_path(
 
     if setup == "no_breakout":
         path += _walk_inside(rng, path[-1], inside_low, inside_high, SESSION_MINUTES - len(path), step)
+        if style.fakeouts:
+            _add_fakeouts(rng, path, OPENING_RANGE_MINUTES, len(path), low, high, spot, style.fakeouts + 1)
         return path
 
     if setup == "late_breakout":
@@ -179,15 +228,17 @@ def _index_path(
     breakout_minute = breakout_start - (9 * 60 + 15)  # minutes since 09:15
 
     path += _walk_inside(rng, path[-1], inside_low, inside_high, breakout_minute - len(path), step)
+    if style.fakeouts:
+        _add_fakeouts(rng, path, OPENING_RANGE_MINUTES, len(path), low, high, spot, style.fakeouts)
 
     # The breakout candle: close clearly beyond the range edge.
     edge = high if direction > 0 else low
     beyond = edge + direction * spot * rng.uniform(0.0006, 0.0012)
-    path += _ramp(rng, path[-1], beyond, CANDLE_MINUTES, step)
+    path += _ramp(rng, path[-1], beyond, CANDLE_MINUTES, step, noise)
     entry_minute = len(path)  # the candle closes here; the engine enters at this minute's quotes
 
     if setup == "late_breakout":
-        path += _ramp(rng, path[-1], beyond + direction * spot * 0.002, SESSION_MINUTES - len(path), step)
+        path += _ramp(rng, path[-1], beyond + direction * spot * 0.002, SESSION_MINUTES - len(path), step, noise)
         return path
 
     option_type = "CE" if direction > 0 else "PE"
@@ -195,14 +246,24 @@ def _index_path(
     _bid, entry_ask = pricer.bid_ask(beyond, strike, option_type, entry_minute - 1)
 
     if setup == "breakout_target":
+        if style.shakeouts:
+            # Dip about halfway to the stop first, then run to the target.
+            dip = rng.randint(4, 10)
+            level = pricer.spot_for_bid(entry_ask * (1 - stop_pct * 0.5), strike, option_type, entry_minute + dip, beyond)
+            path += _ramp(rng, path[-1], level, dip, step, noise)
         minutes = rng.randint(15, 45)
         level = pricer.spot_for_bid(entry_ask * (1 + target_pct) * 1.06, strike, option_type, entry_minute + minutes, beyond)
-        path += _ramp(rng, path[-1], level, minutes, step)
+        path += _ramp(rng, path[-1], level, minutes, step, noise)
         path += _walk_inside(rng, path[-1], level - spot * 0.004, level + spot * 0.004, SESSION_MINUTES - len(path), step)
     elif setup == "false_breakout_stop":
+        if style.shakeouts:
+            # Move the right way first (well short of the target), then reverse.
+            rally = rng.randint(4, 10)
+            level = pricer.spot_for_bid(entry_ask * (1 + target_pct * 0.4), strike, option_type, entry_minute + rally, beyond)
+            path += _ramp(rng, path[-1], level, rally, step, noise)
         minutes = rng.randint(8, 30)
-        level = pricer.spot_for_bid(entry_ask * (1 - stop_pct) * 0.94, strike, option_type, entry_minute + minutes, beyond)
-        path += _ramp(rng, path[-1], level, minutes, step)
+        level = pricer.spot_for_bid(entry_ask * (1 - stop_pct) * 0.94, strike, option_type, len(path) + minutes, path[-1])
+        path += _ramp(rng, path[-1], level, minutes, step, noise)
         path += _walk_inside(rng, path[-1], level - spot * 0.004, level + spot * 0.004, SESSION_MINUTES - len(path), step)
     else:  # breakout_square_off: hold the premium near entry so neither stop nor target is reached
         entry_mid = (entry_ask + _bid) / 2
@@ -229,12 +290,16 @@ def generate_day(
     stop_pct: float = 0.20,
     target_pct: float = 0.30,
     strikes_each_side: int = 3,
+    difficulty: str = "medium",
 ) -> GeneratedDay:
     """Build one random trading day.
 
     ``setups`` can force a setup per index ({"NIFTY": "false_breakout_stop"}); any index
-    not named gets a random setup and direction.
+    not named gets a random setup and direction. ``difficulty`` is "medium" or "hard".
     """
+    if difficulty not in DIFFICULTIES:
+        raise ValueError(f"unknown difficulty {difficulty!r}; choose from {', '.join(DIFFICULTIES)}")
+    style = DIFFICULTIES[difficulty]
     seed = seed if seed is not None else random.SystemRandom().randrange(1, 10**9)
     rng = random.Random(seed)
     market_date = _random_trading_day(rng)
@@ -251,8 +316,11 @@ def generate_day(
         spot = round(rng.uniform(*spec.spot_range), 2)
         atm = round(spot / spec.strike_step) * spec.strike_step
         strikes = [atm + spec.strike_step * k for k in range(-strikes_each_side, strikes_each_side + 1)]
-        pricer = _Pricer(expiry=expiry, iv=rng.uniform(*spec.iv_range), market_date=market_date)
-        minute_prices[spec.name] = _index_path(rng, setup, direction, spot, pricer, strikes, stop_pct, target_pct)
+        pricer = _Pricer(
+            expiry=expiry, iv=rng.uniform(*spec.iv_range), market_date=market_date,
+            spread_pct=style.spread_pct, min_spread=style.min_spread,
+        )
+        minute_prices[spec.name] = _index_path(rng, setup, direction, spot, pricer, strikes, stop_pct, target_pct, style)
         chains[spec.name] = (pricer, strikes)
         chosen[spec.name] = (setup, "-" if setup == "no_breakout" else ("UP" if direction > 0 else "DOWN"))
 
@@ -275,7 +343,7 @@ def generate_day(
             for strike in strikes:
                 for option_type in ("CE", "PE"):
                     mid = pricer.mid(price, strike, option_type, minute)
-                    bid, ask = quote_prices(mid)
+                    bid, ask = quote_prices(mid, style.spread_pct, style.min_spread)
                     events.append(
                         OptionQuoteData(
                             timestamp=moment,
@@ -292,4 +360,4 @@ def generate_day(
     close = (session_open + timedelta(minutes=SESSION_MINUTES)).isoformat()
     for spec in INDICES:
         events.append(IndexQuote(timestamp=close, index_name=spec.name, price=round(minute_prices[spec.name][-1], 2)))
-    return GeneratedDay(seed=seed, market_date=market_date, setups=chosen, events=events)
+    return GeneratedDay(seed=seed, market_date=market_date, setups=chosen, events=events, difficulty=difficulty)

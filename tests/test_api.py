@@ -1,3 +1,4 @@
+import pytest
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -170,12 +171,13 @@ def test_records_from_before_runs_are_kept_under_a_legacy_run(tmp_path):
     assert client.get("/api/pnl").json()["realized_pnl"] == 3
 
 
-def test_random_source_plays_a_generated_day_with_its_setups_in_the_run_name(tmp_path):
+@pytest.mark.parametrize("level", ["medium", "hard"])
+def test_generated_source_plays_a_full_day_with_its_setups_in_the_run_name(tmp_path, level):
     settings = Settings(
         database_url=f"sqlite:///{tmp_path / 'random.db'}",
         fixture_path=Path("data/fixtures/replay.json"),
         replay_speed=0,
-        replay_source="random",
+        replay_source=level,
     )
     with TestClient(create_app(settings)) as client:
         run_id = client.post("/api/simulation/start").json()["run_id"]
@@ -183,7 +185,7 @@ def test_random_source_plays_a_generated_day_with_its_setups_in_the_run_name(tmp
         assert status["progress"]["total"] > 10000  # a full 09:15-15:30 day
         assert status["replay_seed"] is not None
         run = next(r for r in client.get("/api/runs").json()["runs"] if r["id"] == run_id)
-        assert run["label"].startswith("Random day")
+        assert run["label"].startswith(f"{level.title()} day")
         assert f"seed {status['replay_seed']}" in run["label"]
 
         client.post("/api/simulation/start")
@@ -202,6 +204,27 @@ def test_speed_and_source_can_be_changed(tmp_path):
     assert client.post("/api/simulation/speed?speed=60").json()["speed"] == 60
     assert client.get("/api/status").json()["replay_speed"] == 60
     assert client.post("/api/simulation/speed?speed=-1").status_code == 422
-    assert client.post("/api/simulation/source?source=random").status_code == 200
-    assert client.get("/api/status").json()["replay_source"] == "random"
+    assert client.post("/api/simulation/source?source=hard").status_code == 200
+    assert client.get("/api/status").json()["replay_source"] == "hard"
+    # "random" from older config files means medium.
+    assert client.post("/api/simulation/source?source=random").json()["source"] == "medium"
     assert client.post("/api/simulation/source?source=nope").status_code == 422
+
+
+def test_run_history_lists_only_the_last_five_replays(tmp_path):
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'history.db'}",
+        fixture_path=Path("data/fixtures/replay.json"),
+        replay_speed=0,
+        replay_source="fixture",
+    )
+    with TestClient(create_app(settings)) as client:
+        for _ in range(7):
+            client.post("/api/simulation/start")
+            _wait_for_completion(client)
+        data = client.get("/api/runs").json()
+    ids = [run["id"] for run in data["runs"]]
+    assert data["replay_history_limit"] == 5
+    assert len(ids) == 5
+    assert ids == sorted(ids, reverse=True)
+    assert data["current_run_id"] == ids[0]

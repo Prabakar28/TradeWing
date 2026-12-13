@@ -17,11 +17,18 @@ uvicorn app.api:app --reload
 
 Open <http://127.0.0.1:8000> and click **Start replay**. The default local configuration is `tradewing.local.json`; copy or edit it to change the provider, mode, credentials, strategy, or risk settings.
 
-The fixture file `data/fixtures/replay.json` is a short smoke-test session (09:15–09:50) with one stop-loss exit and one target exit. It is not a backtest.
+The fixture file `data/fixtures/replay.json` is a short smoke-test session (09:15–09:50) used by the automated tests. It isn't offered on the dashboard; set `"replay_source": "fixture"` in the config if you want to replay it.
 
 ### Replay data and speed
 
-By default every new replay plays a **randomly generated full trading day** (09:15–15:30, an index price and option quotes every minute, option prices from Black-Scholes). Each index gets one setup:
+Every new replay plays a **generated full trading day** (09:15–15:30, an index price and option quotes every minute, option prices from Black-Scholes) at one of two levels:
+
+| Level | What the day looks like |
+|---|---|
+| **Medium** (default) | steady trends, option spread about 0.4% |
+| **Hard** | double the volatility; fake breakouts that poke through the opening range and close back inside; winners dip about halfway to the stop before reaching the target; losers first move the right way before reversing to the stop; option spread about 0.9% |
+
+Each index gets one setup:
 
 | Setup | What happens |
 |---|---|
@@ -31,7 +38,7 @@ By default every new replay plays a **randomly generated full trading day** (09:
 | no breakout | stays inside the opening range all day, so no trade |
 | late breakout | breaks out after 14:30, too late for a new entry |
 
-The run name lists both setups and the seed; `app.scenarios.generate_day(seed)` rebuilds the same day. Switch to the short fixed file with **Data → Smoke-test file** on the dashboard or `"replay_source": "fixture"` in the config.
+The run name lists the level, both setups and the seed; `app.scenarios.generate_day(seed, difficulty="hard")` rebuilds the same day. Pick the level with **Level** on the dashboard (it applies from the next run) or `"replay_source": "medium"` / `"hard"` in the config. The run picker lists the **last 5 replay runs** and every live day; older replay runs stay in the database but aren't listed.
 
 **Speed** is a multiple of market time: `600` (default) plays a full day in about 40 seconds, `60` plays five market minutes in five seconds, `1` is real time and `0` doesn't wait at all. Change it on the dashboard while a replay runs, or set `"replay_speed"` in the config. The old `replay_delay_seconds` setting is no longer read.
 

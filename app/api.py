@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from functools import partial
 from datetime import datetime
 from pathlib import Path
 
@@ -11,14 +12,17 @@ from fastapi.templating import Jinja2Templates
 
 from .angel_one import AngelOneConfigurationError, AngelOneLiveMarketDataProvider
 from .broker import DisabledLiveBrokerAdapter
-from .config import Settings, get_settings
+from .config import Settings, replay_source_name, get_settings
 from .data import ReplayMarketDataProvider, load_fixture
 from .db import build_database, initialize_database
 from .engine import TradingEngine
 from .journal import SqlTradeJournal
 from .models import Run, Signal
-from .scenarios import generate_day
+from .scenarios import DIFFICULTIES, generate_day
 from .scheduler import IST, MarketScheduler
+
+# The dashboard's run picker lists only this many recent replay runs (live days are all listed).
+RUN_HISTORY_REPLAYS = 5
 
 ACTIVE_STATES = {"running", "starting", "paused"}
 
@@ -59,13 +63,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if trading_engine.run_id is None or trading_engine.run_id != existing_id:
                 trading_engine.start_run("live", f"Live {market_date}", market_date, resume_run_id=existing_id)
         elif provider.status == "completed" or provider.at_start or trading_engine.run_id is None:
-            if replay["source"] == "random":
+            if replay["source"] in DIFFICULTIES:
+                level = DIFFICULTIES[replay["source"]]
                 day = await asyncio.to_thread(
-                    generate_day, None, None, settings.stop_loss_pct, settings.target_pct
+                    partial(generate_day, None, None, settings.stop_loss_pct, settings.target_pct, difficulty=replay["source"])
                 )
                 provider.load(day.events)
                 replay["seed"] = day.seed
-                label = f"Random day {day.market_date} · seed {day.seed} · {day.summary}"
+                label = f"{level.label} day {day.market_date} · seed {day.seed} · {day.summary}"
             else:
                 provider.load(load_fixture(settings.fixture_path))
                 replay["seed"] = None
@@ -200,11 +205,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/simulation/source")
     async def set_source(source: str):
-        """What the next new replay plays: "random" (a freshly generated day) or "fixture" (the fixture file)."""
+        """What the next new replay plays: a generated "medium" or "hard" day ("fixture" is for tests)."""
         if is_live:
             raise HTTPException(status_code=409, detail="the data source only applies to replay")
-        if source not in {"random", "fixture"}:
-            raise HTTPException(status_code=422, detail="source must be 'random' or 'fixture'")
+        try:
+            source = replay_source_name(source)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         replay["source"] = source
         return {"ok": True, "source": source, "applies": "from the next new run"}
 
@@ -217,7 +224,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/runs")
     async def runs():
         with session_factory() as session:
-            return {"current_run_id": trading_engine.run_id, "runs": journal.runs(session)}
+            return {
+                "current_run_id": trading_engine.run_id,
+                "runs": journal.runs(session, limit=200, replay_limit=RUN_HISTORY_REPLAYS),
+                "replay_history_limit": RUN_HISTORY_REPLAYS,
+            }
 
     @app.delete("/api/runs/{run_id}")
     async def delete_run(run_id: int):

@@ -179,10 +179,10 @@
       <span class="spacer"></span>
       <button class="danger" id="btn-squareoff" data-action="/api/risk/square-off" data-confirm="Close every open paper position at the latest bid?" title="Close all open paper positions at the latest bid">⚠ Square off all</button>
       <div class="replay-opts" id="replay-opts">
-        <label for="source-select">Data</label>
-        <select id="source-select" title="What the next new replay plays">
-          <option value="random">Random day (new setups every run)</option>
-          <option value="fixture">Smoke-test file (same 2 trades)</option>
+        <label for="source-select">Level</label>
+        <select id="source-select" title="Difficulty of the next generated replay day. Live mode is set in the config file.">
+          <option value="medium">Medium · steady trends, tight spreads</option>
+          <option value="hard">Hard · fake breakouts, shakeouts, wide spreads</option>
         </select>
         <label for="speed-select">Speed</label>
         <select id="speed-select" title="How fast market time passes. Can be changed while a replay runs.">
@@ -298,7 +298,12 @@
       pill.className = `badge ${color}`;
       pill.innerHTML = `<span class="dot ${pulse ? 'pulse' : ''}"></span><span>${esc(text)}</span>`;
       const isReplay = status.market_data_provider !== 'angel_one';
-      $('source-pill').textContent = !isReplay ? 'Source: Angel One live' : status.replay_source === 'random' ? `Source: random day${status.replay_seed ? ' · seed ' + status.replay_seed : ''}` : 'Source: smoke-test file';
+      const levels = {medium: ['Medium', 'blue'], hard: ['Hard', 'amber'], fixture: ['Smoke-test file', '']};
+      const [levelName, levelColor] = isReplay ? (levels[status.replay_source] || [status.replay_source, '']) : ['Angel One live', 'green'];
+      $('source-pill').className = `badge ${levelColor}`;
+      $('source-pill').textContent = isReplay
+        ? `${levelName} replay${status.replay_seed ? ' · seed ' + status.replay_seed : ''}`
+        : 'Live · Angel One';
       $('clock-pill').textContent = status.last_timestamp ? `Last event ${hhmm(status.last_timestamp)}` : 'Last event —';
 
       const p = status.progress || {};
@@ -439,8 +444,13 @@
       const runs = data.runs || [];
       if (selectedRun && !runs.some(r => String(r.id) === selectedRun)) { selectedRun = ''; localStorage.removeItem('tradewing-run'); }
       const current = runs.find(r => r.id === data.current_run_id) || runs[0];
-      const options = [`<option value="">Current run${current ? ` (#${current.id})` : ''}</option>`]
-        .concat(runs.map(r => `<option value="${r.id}">${esc(runLabel(r))}</option>`));
+      const live = runs.filter(r => r.kind === 'live'), replays = runs.filter(r => r.kind !== 'live');
+      const group = (title, items) => items.length
+        ? `<optgroup label="${esc(title)}">` + items.map(r => `<option value="${r.id}">${esc(runLabel(r))}</option>`).join('') + '</optgroup>'
+        : '';
+      const limit = data.replay_history_limit;
+      const options = [`<option value="">Current run${current ? ` (#${current.id})` : ''}</option>`,
+        group(limit ? `Last ${limit} replays` : 'Replays', replays), group('Live days', live)];
       const html = options.join('');
       if (select.dataset.html !== html && document.activeElement !== select) { select.innerHTML = html; select.dataset.html = html; }
       if (document.activeElement !== select) select.value = selectedRun;
@@ -459,6 +469,9 @@
       $('replay-opts').hidden = !isReplay;
       if (!isReplay) return;
       const source = $('source-select'), speed = $('speed-select');
+      if (status.replay_source === 'fixture' && ![...source.options].some(o => o.value === 'fixture')) {
+        source.add(new Option('Smoke-test file (set in config)', 'fixture'));
+      }
       if (document.activeElement !== source) source.value = status.replay_source;
       if (document.activeElement !== speed) {
         const value = String(status.replay_speed);
@@ -466,7 +479,7 @@
         speed.value = value;
       }
       const active = ['running', 'paused'].includes(status.replay_status);
-      $('source-note').textContent = active ? 'Data choice applies from the next run' : '';
+      $('source-note').textContent = active ? 'Level applies from the next run' : '';
     }
 
     function renderSchedule(status) {

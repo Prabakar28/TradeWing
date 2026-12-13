@@ -119,7 +119,11 @@ class SqlTradeJournal:
         query = select(Run).where(Run.kind == "live", Run.market_date == market_date, Run.status == "running")
         return session.execute(query.order_by(desc(Run.id)).limit(1)).scalar_one_or_none()
 
-    def runs(self, session: Session, limit: int = 50) -> list[dict]:
+    def runs(self, session: Session, limit: int = 50, replay_limit: int | None = None) -> list[dict]:
+        """Newest first. With ``replay_limit``, only that many replay runs are listed; live days are all kept.
+
+        Older replay runs stay in the database; they are just not listed.
+        """
         pnl = (
             select(Trade.run_id, func.count(Trade.id).label("trades"), func.coalesce(func.sum(Trade.net_pnl), 0.0).label("pnl"))
             .group_by(Trade.run_id)
@@ -128,6 +132,15 @@ class SqlTradeJournal:
         rows = session.execute(
             select(Run, pnl.c.trades, pnl.c.pnl).outerjoin(pnl, pnl.c.run_id == Run.id).order_by(desc(Run.id)).limit(limit)
         ).all()
+        if replay_limit is not None:
+            kept, replays = [], 0
+            for row in rows:
+                if row[0].kind != "live":
+                    replays += 1
+                    if replays > replay_limit:
+                        continue
+                kept.append(row)
+            rows = kept
         return [
             {**self.serialize(run), "trade_count": int(trades or 0), "realized_pnl": round(float(total or 0), 4)}
             for run, trades, total in rows

@@ -4,7 +4,7 @@
   "database_url": "sqlite:///./tradewing.db",
   "fixture_path": "data/fixtures/replay.json",
   "replay_speed": 600,
-  "replay_source": "random",
+  "replay_source": "medium",
   "strategy": {
     "opening_range_minutes": 15,
     "candle_interval_minutes": 5

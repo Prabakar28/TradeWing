@@ -43,8 +43,9 @@ class Settings:
     max_position_quantity: int = int(os.getenv("TRADEWING_MAX_POSITION_QUANTITY", "1"))
     # Replay speed as a multiple of market time: 60 plays 5 market minutes in 5 seconds; 0 = no waiting.
     replay_speed: float = 600
-    # "random": every new replay plays a freshly generated day; "fixture": the fixture file.
-    replay_source: str = "random"
+    # "medium" or "hard": every new replay plays a freshly generated day at that difficulty.
+    # "fixture" (the smoke-test file) is kept for tests and is not offered on the dashboard.
+    replay_source: str = "medium"
     trading_mode: str = os.getenv("TRADEWING_TRADING_MODE", "paper")
     market_data_provider: str = os.getenv("TRADEWING_MARKET_DATA_PROVIDER", "replay")
     angel_api_key: str = os.getenv("ANGEL_API_KEY", "")
@@ -92,7 +93,7 @@ def get_settings() -> Settings:
         max_daily_loss=float(_value(risk, "max_daily_loss", "TRADEWING_MAX_DAILY_LOSS", 1000)),
         max_position_quantity=int(_value(risk, "max_position_quantity", "TRADEWING_MAX_POSITION_QUANTITY", 1)),
         replay_speed=float(_value(config, "replay_speed", "TRADEWING_REPLAY_SPEED", 600)),
-        replay_source=_replay_source(_value(config, "replay_source", "TRADEWING_REPLAY_SOURCE", "random")),
+        replay_source=replay_source_name(_value(config, "replay_source", "TRADEWING_REPLAY_SOURCE", "medium")),
         trading_mode=str(_value(config, "trading_mode", "TRADEWING_TRADING_MODE", "paper")),
         market_data_provider=str(_value(config, "market_data_provider", "TRADEWING_MARKET_DATA_PROVIDER", "replay")),
         angel_api_key=str(_value(angel, "api_key", "ANGEL_API_KEY", "")),
@@ -119,10 +120,15 @@ def _expiry_day_rule(value) -> str:
     return rule
 
 
-def _replay_source(value) -> str:
+REPLAY_SOURCES = ("medium", "hard", "fixture")
+
+
+def replay_source_name(value) -> str:
     source = str(value).strip().lower()
-    if source not in {"random", "fixture"}:
-        raise ValueError(f"replay_source must be 'random' or 'fixture', got {value!r}")
+    if source == "random":  # older config files
+        source = "medium"
+    if source not in REPLAY_SOURCES:
+        raise ValueError(f"replay_source must be one of {', '.join(REPLAY_SOURCES)}, got {value!r}")
     return source
 
 
