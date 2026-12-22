@@ -48,6 +48,8 @@ class Settings:
     replay_source: str = "medium"
     trading_mode: str = os.getenv("TRADEWING_TRADING_MODE", "paper")
     market_data_provider: str = os.getenv("TRADEWING_MARKET_DATA_PROVIDER", "replay")
+    # Where the live feed checker (python -m app.feed_check) reads prices: "upstox" or "angel_one".
+    live_data_source: str = os.getenv("TRADEWING_LIVE_DATA_SOURCE", "upstox")
     angel_api_key: str = os.getenv("ANGEL_API_KEY", "")
     angel_client_code: str = os.getenv("ANGEL_CLIENT_CODE", "")
     angel_pin: str = os.getenv("ANGEL_PIN", "")
@@ -96,6 +98,7 @@ def get_settings() -> Settings:
         replay_source=replay_source_name(_value(config, "replay_source", "TRADEWING_REPLAY_SOURCE", "medium")),
         trading_mode=str(_value(config, "trading_mode", "TRADEWING_TRADING_MODE", "paper")),
         market_data_provider=str(_value(config, "market_data_provider", "TRADEWING_MARKET_DATA_PROVIDER", "replay")),
+        live_data_source=live_data_source_name(_value(config, "live_data_source", "TRADEWING_LIVE_DATA_SOURCE", "upstox")),
         angel_api_key=str(_value(angel, "api_key", "ANGEL_API_KEY", "")),
         angel_client_code=str(_value(angel, "client_code", "ANGEL_CLIENT_CODE", "")),
         angel_pin=str(_value(angel, "pin", "ANGEL_PIN", "")),
@@ -121,6 +124,18 @@ def _expiry_day_rule(value) -> str:
 
 
 REPLAY_SOURCES = ("medium", "hard", "fixture")
+
+
+LIVE_DATA_SOURCES = ("upstox", "angel_one")
+
+
+def live_data_source_name(value) -> str:
+    source = str(value).strip().lower().replace("-", "_").replace(" ", "_")
+    if source in {"angel", "angelone", "smartapi"}:
+        source = "angel_one"
+    if source not in LIVE_DATA_SOURCES:
+        raise ValueError(f"live_data_source must be upstox or angel_one, got {value!r}")
+    return source
 
 
 def replay_source_name(value) -> str:

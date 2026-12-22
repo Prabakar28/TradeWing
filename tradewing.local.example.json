@@ -1,5 +1,6 @@
 {
   "market_data_provider": "replay",
+  "live_data_source": "upstox",
   "trading_mode": "paper",
   "database_url": "sqlite:///./tradewing.db",
   "fixture_path": "data/fixtures/replay.json",

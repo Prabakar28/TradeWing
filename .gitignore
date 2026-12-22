@@ -12,3 +12,4 @@ tradewing.local.json
 # Downloaded market history and the Upstox token cache
 data/history/
 data/backtests/
+data/feed/

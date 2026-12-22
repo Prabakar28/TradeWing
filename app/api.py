@@ -16,6 +16,7 @@ from .config import Settings, replay_source_name, get_settings
 from .data import ReplayMarketDataProvider, load_fixture
 from .db import build_database, initialize_database
 from .engine import TradingEngine
+from .feed_api import feed_router
 from .journal import SqlTradeJournal
 from .models import Run, Signal
 from .scenarios import DIFFICULTIES, generate_day
@@ -314,6 +315,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "connect_time": settings.connect_time,
             "disconnect_time": settings.disconnect_time,
         }
+
+    # Live feed tab: read-only prices from Upstox or Angel One (live_data_source switch).
+    app.include_router(feed_router(settings))
 
     return app
 
