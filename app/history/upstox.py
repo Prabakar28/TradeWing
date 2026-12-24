@@ -150,14 +150,16 @@ def resolve_token(settings: HistorySettings) -> str:
 class UpstoxClient:
     def __init__(
         self,
-        access_token: str,
+        access_token: str | None,
         http: httpx.Client | None = None,
         limiter: RateLimiter | None = None,
         max_retries: int = 5,
         sleep: Callable[[float], None] = time.sleep,
     ):
         self.http = http or httpx.Client(base_url=BASE_URL, timeout=60)
-        self.headers = {"Accept": "application/json", "Authorization": f"Bearer {access_token}"}
+        self.headers = {"Accept": "application/json"}
+        if access_token:  # index candles are served without a login
+            self.headers["Authorization"] = f"Bearer {access_token}"
         self.limiter = limiter or RateLimiter()
         self.max_retries = max_retries
         self.sleep = sleep

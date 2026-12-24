@@ -42,10 +42,11 @@ class Settings:
     max_daily_loss: float = float(os.getenv("TRADEWING_MAX_DAILY_LOSS", "1000"))
     max_position_quantity: int = int(os.getenv("TRADEWING_MAX_POSITION_QUANTITY", "1"))
     # Replay speed as a multiple of market time: 60 plays 5 market minutes in 5 seconds; 0 = no waiting.
-    replay_speed: float = 600
+    replay_speed: float = 150
+    # "history": a stored market day from data/history (what the dashboard's Simulation plays).
     # "medium" or "hard": every new replay plays a freshly generated day at that difficulty.
     # "fixture" (the smoke-test file) is kept for tests and is not offered on the dashboard.
-    replay_source: str = "medium"
+    replay_source: str = "history"
     trading_mode: str = os.getenv("TRADEWING_TRADING_MODE", "paper")
     market_data_provider: str = os.getenv("TRADEWING_MARKET_DATA_PROVIDER", "replay")
     # Where the live feed checker (python -m app.feed_check) reads prices: "upstox" or "angel_one".
@@ -94,8 +95,8 @@ def get_settings() -> Settings:
         target_pct=float(_value(risk, "target_pct", "TRADEWING_TARGET_PCT", 0.30)),
         max_daily_loss=float(_value(risk, "max_daily_loss", "TRADEWING_MAX_DAILY_LOSS", 1000)),
         max_position_quantity=int(_value(risk, "max_position_quantity", "TRADEWING_MAX_POSITION_QUANTITY", 1)),
-        replay_speed=float(_value(config, "replay_speed", "TRADEWING_REPLAY_SPEED", 600)),
-        replay_source=replay_source_name(_value(config, "replay_source", "TRADEWING_REPLAY_SOURCE", "medium")),
+        replay_speed=float(_value(config, "replay_speed", "TRADEWING_REPLAY_SPEED", 150)),
+        replay_source=replay_source_name(_value(config, "replay_source", "TRADEWING_REPLAY_SOURCE", "history")),
         trading_mode=str(_value(config, "trading_mode", "TRADEWING_TRADING_MODE", "paper")),
         market_data_provider=str(_value(config, "market_data_provider", "TRADEWING_MARKET_DATA_PROVIDER", "replay")),
         live_data_source=live_data_source_name(_value(config, "live_data_source", "TRADEWING_LIVE_DATA_SOURCE", "upstox")),
@@ -123,7 +124,7 @@ def _expiry_day_rule(value) -> str:
     return rule
 
 
-REPLAY_SOURCES = ("medium", "hard", "fixture")
+REPLAY_SOURCES = ("history", "medium", "hard", "fixture")
 
 
 LIVE_DATA_SOURCES = ("upstox", "angel_one")

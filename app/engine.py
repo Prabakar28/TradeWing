@@ -47,6 +47,8 @@ class TradingEngine:
         self.feed_reason = ""
         # (index, day, kind) of entry skips already recorded, so retries stay quiet.
         self._recorded_skips: set[tuple[str, str, str]] = set()
+        # Candles closed in this run since it (re)started, for the dashboard chart.
+        self.session_candles: dict[str, list] = {}
 
     def reset(self) -> None:
         """Clear in-memory market state. Stored records are never touched."""
@@ -60,6 +62,7 @@ class TradingEngine:
             self.feed_healthy = True
             self.feed_reason = ""
             self._recorded_skips.clear()
+            self.session_candles = {}
             self._open_symbols = self._load_open_symbols()
             self._load_day_state()
 
@@ -142,7 +145,37 @@ class TradingEngine:
         if self._open_symbols and parse_timestamp(status.timestamp).time().replace(tzinfo=None) >= SQUARE_OFF_TIME:
             self._check_exits(status.timestamp)
 
+    def seed_opening_range(self, index_name: str, session_date: str, high: float, low: float, breakout_missed: bool) -> None:
+        """Take the opening range from recorded candles when a live run starts after 09:15.
+
+        A breakout that happened before this run started is not chased: the index is marked
+        as done for the day. State this run already saved (a reconnect) is kept.
+        """
+        with self._lock:
+            known = {(row["index_name"], row["session_date"]): row for row in self.strategy.export_state()}
+            row = known.get((index_name, session_date))
+            if row and row["range_high"] is not None:
+                high, low = max(high, row["range_high"]), min(low, row["range_low"])
+            self.strategy.load_state([{
+                "index_name": index_name, "session_date": session_date, "range_high": high, "range_low": low,
+                "traded": bool(breakout_missed and row is None),
+            }])
+            with self.session_factory() as session:
+                self._save_day_state(session)
+                if breakout_missed and row is None:
+                    self.journal.event(
+                        session, "BREAKOUT_MISSED", f"{index_name} broke its opening range before this run started; not chasing it today",
+                        {"index_name": index_name}, run_id=self.run_id,
+                    )
+                session.commit()
+
+    def day_state(self) -> dict[str, dict]:
+        """Latest opening range and traded flag per index."""
+        with self._lock:
+            return {row["index_name"]: row for row in self.strategy.export_state()}
+
     def _on_candle_closed(self, closed: CandleClosed, now: str) -> None:
+        self.session_candles.setdefault(closed.candle.index_name, []).append(closed.candle)
         with self.session_factory() as session:
             self.journal.record_candle(session, closed.candle)
             in_opening_range = self._in_opening_range(closed.candle.timestamp)

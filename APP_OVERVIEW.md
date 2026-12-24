@@ -16,8 +16,8 @@ TradeWing trades an **opening range breakout (ORB)** on **NIFTY and SENSEX index
 
 | Mode | What feeds it | Orders | How to start |
 |---|---|---|---|
-| **Replay** (default) | A made-up trading day (Medium or Hard), or the small test day in `data/fixtures/replay.json` | Simulated (paper) | `uvicorn app.main:app`, open the dashboard and press **Start** |
-| **Live paper** | Live prices from the Angel One SmartAPI feed; needs a static IP, so it runs on the VPS | Simulated (paper) | `"market_data_provider": "angel_one"` in `tradewing.local.json`; it starts by itself at market hours |
+| **Simulation** (default) | One stored market day from the last 6 months; option prices are estimated unless that day's option candles are stored | Simulated (paper) | `uvicorn app.api:app`, open the dashboard, pick a day and press **Start** |
+| **Real** | Live prices from Upstox (daily login), or from Angel One with `"market_data_provider": "angel_one"` | Simulated (paper) | Choose **Real** on the dashboard and press **Start** in market hours |
 | **Backtest** | Past 1-minute candles downloaded from Upstox | Simulated, with charges | `python -m app.history ...`, then `python -m app.backtest ...` |
 
 All three run the same engine, strategy and risk code, so a result in one means the same thing in the others.
@@ -43,7 +43,7 @@ All three run the same engine, strategy and risk code, so a result in one means 
 
 ### Step by step through one day
 1. **Start.**
-   - Replay: pressing Start (or "Replay again") creates a new **run**.
+   - Simulation: pressing Start plays the chosen day from 09:15 as a new **run**.
    - Live: the market scheduler connects at 09:00 IST on trading days and continues the day's live run.
 2. **Prices arrive as events.** Each event is one of:
    - `IndexQuote`: an index price;
@@ -77,7 +77,7 @@ All three run the same engine, strategy and risk code, so a result in one means 
    - Replay: the run is marked completed.
    - Live: the scheduler disconnects at 15:35.
 
-   Runs are never deleted automatically. You can switch between them in the dashboard.
+   Runs are never deleted automatically. The dashboard shows the current one; the API can read the others.
 
 ---
 
@@ -86,13 +86,9 @@ All three run the same engine, strategy and risk code, so a result in one means 
 ### Dashboard (`/`, `app/templates/dashboard.html`)
 - **Controls:**
   - Start, Pause, Resume and Stop;
-  - **Replay again**: a new run of a new day;
+  - **Simulation / Real** switch, with a day picker for Simulation;
   - **Square off all**: closes every open paper position now.
-- **Run picker:** look at any past run, or **Delete run**.
-- **Data picker** (replay only): **Medium** or **Hard** made-up days.
-  - Medium: steady trends, tight spreads.
-  - Hard: fake breakouts, shakeouts, wider spreads.
-- **Speed picker:** replay at a chosen multiple of market time (default 600×, so a full day takes about 40 seconds).
+- **Charts:** NIFTY and SENSEX candles as they form, with the opening range, signals and exits.
 - **Schedule line:** in live mode, shows when the feed next connects or disconnects.
 - **Tables:**
   - open positions;
@@ -146,7 +142,7 @@ All three run the same engine, strategy and risk code, so a result in one means 
 | Area | Endpoints |
 |---|---|
 | Status | `GET /api/status` (optional `run_id`), `GET /api/schedule`, `GET /api/config` |
-| Replay control | `POST /api/simulation/start`, `/pause`, `/resume`, `/stop`, `/restart`, `/speed`, `/source` |
+| Mode and feed control | `POST /api/mode`, `GET /api/simulation/days`, `GET /api/chart`, `POST /api/simulation/start`, `/pause`, `/resume`, `/stop`, `/restart`, `/speed`, `/source` |
 | Risk | `POST /api/risk/square-off` |
 | Runs | `GET /api/runs`, `DELETE /api/runs/{run_id}` |
 | Records (per run) | `GET /api/signals`, `/positions`, `/orders`, `/trades`, `/pnl` |
@@ -168,7 +164,7 @@ All three run the same engine, strategy and risk code, so a result in one means 
 | `schedule` | `auto_start` true, `connect_time` 09:00, `disconnect_time` 15:35, `market_holidays` [] |
 | `angel_one` | API key, client code, PIN, TOTP secret, `option_strike_window` 10, `feed_stale_seconds` 20 |
 | `upstox` | API keys for history downloads (see `app/history/settings.py`) |
-| top level | `market_data_provider` replay / angel_one, `replay_source` medium / hard, `replay_speed` 600 |
+| top level | `market_data_provider` replay / angel_one, `live_data_source` upstox, `replay_source` history, `replay_speed` 150 |
 
 See `tradewing.local.example.json` for the layout.
 
@@ -185,6 +181,8 @@ See `tradewing.local.example.json` for the layout.
 | `app/risk.py` | Daily loss limit, one position per index |
 | `app/broker.py` | `MockBrokerAdapter` (paper), `DisabledLiveBrokerAdapter` |
 | `app/data.py` | Replay provider: speed, pause, the test day |
+| `app/simulation.py` | A stored day as engine events, with estimated option prices |
+| `app/upstox_live.py` | Real mode's live prices from Upstox |
 | `app/scenarios.py` | Made-up days: setups, difficulty levels, Black-Scholes prices |
 | `app/angel_one.py` | Angel One login, contract selection, WebSocket feed, health checks |
 | `app/scheduler.py` | IST market-hours auto connect and disconnect |

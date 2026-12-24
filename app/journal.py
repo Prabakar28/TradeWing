@@ -115,6 +115,10 @@ class SqlTradeJournal:
     def latest_run(self, session: Session) -> Run | None:
         return session.execute(select(Run).order_by(desc(Run.id)).limit(1)).scalar_one_or_none()
 
+    def latest_live_run(self, session: Session, market_date: str) -> Run | None:
+        query = select(Run).where(Run.kind == "live", Run.market_date == market_date)
+        return session.execute(query.order_by(desc(Run.id)).limit(1)).scalar_one_or_none()
+
     def open_live_run(self, session: Session, market_date: str) -> Run | None:
         query = select(Run).where(Run.kind == "live", Run.market_date == market_date, Run.status == "running")
         return session.execute(query.order_by(desc(Run.id)).limit(1)).scalar_one_or_none()

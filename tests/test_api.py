@@ -168,7 +168,7 @@ def test_records_from_before_runs_are_kept_under_a_legacy_run(tmp_path):
 
     runs = client.get("/api/runs").json()["runs"]
     assert [(run["kind"], run["trade_count"]) for run in runs] == [("legacy", 1)]
-    assert client.get("/api/pnl").json()["realized_pnl"] == 3
+    assert client.get(f"/api/pnl?run_id={runs[0]['id']}").json()["realized_pnl"] == 3
 
 
 @pytest.mark.parametrize("level", ["medium", "hard"])
@@ -200,7 +200,7 @@ def test_speed_and_source_can_be_changed(tmp_path):
         replay_source="fixture",
     )
     client = TestClient(create_app(settings))
-    assert client.get("/api/status").json()["replay_speed"] == 600
+    assert client.get("/api/status").json()["replay_speed"] == 150
     assert client.post("/api/simulation/speed?speed=60").json()["speed"] == 60
     assert client.get("/api/status").json()["replay_speed"] == 60
     assert client.post("/api/simulation/speed?speed=-1").status_code == 422

@@ -15,36 +15,26 @@ python3 -m pip install -r requirements.txt
 uvicorn app.api:app --reload
 ```
 
-Open <http://127.0.0.1:8000> and click **Start replay**. The default local configuration is `tradewing.local.json`; copy or edit it to change the provider, mode, credentials, strategy, or risk settings.
+Open <http://127.0.0.1:8000> and press **Start**. The default local configuration is `tradewing.local.json`; copy or edit it to change the provider, mode, credentials, strategy, or risk settings.
 
 The fixture file `data/fixtures/replay.json` is a short smoke-test session (09:15–09:50) used by the automated tests. It isn't offered on the dashboard; set `"replay_source": "fixture"` in the config if you want to replay it.
 
-### Replay data and speed
+### Simulation and Real
 
-Every new replay plays a **generated full trading day** (09:15–15:30, an index price and option quotes every minute, option prices from Black-Scholes) at one of two levels:
+The Trader page has two modes. Both trade on paper; no real order is ever sent.
 
-| Level | What the day looks like |
-|---|---|
-| **Medium** (default) | steady trends, option spread about 0.4% |
-| **Hard** | double the volatility; fake breakouts that poke through the opening range and close back inside; winners dip about halfway to the stop before reaching the target; losers first move the right way before reversing to the stop; option spread about 0.9% |
+**Simulation** plays one stored market day for NIFTY and SENSEX, five market minutes every two seconds (about two and a half minutes for a full day). Pick any full trading day from the last 6 months of stored data, or a random one. It needs the index history in `data/history/` (see "Historical data" below).
 
-Each index gets one setup:
+- Signals come from the real 1-minute index candles.
+- Option prices are the recorded ones if that day's option candles were downloaded. Otherwise they are **estimated** with Black-Scholes, using volatility from the 20 trading days before, and the page says so. Treat that P&L as a rough guide.
 
-| Setup | What happens |
-|---|---|
-| breakout target | breaks out of the opening range and runs on to the target |
-| false breakout stop | breaks out, then reverses and hits the stop loss |
-| breakout square off | breaks out, then drifts sideways until the 15:15 square-off |
-| no breakout | stays inside the opening range all day, so no trade |
-| late breakout | breaks out after 14:30, too late for a new entry |
+**Real** uses live market prices during market hours. With `"live_data_source": "upstox"` it reads index prices and option chains every 5 seconds and needs the daily login (`python3 -m app.history login`). If you start after 09:30, the opening range is read from the day's candles, and a breakout that already happened is not chased.
 
-The run name lists the level, both setups and the seed; `app.scenarios.generate_day(seed, difficulty="hard")` rebuilds the same day. Pick the level with **Level** on the dashboard (it applies from the next run) or `"replay_source": "medium"` / `"hard"` in the config. The run picker lists the **last 5 replay runs** and every live day; older replay runs stay in the database but aren't listed.
-
-**Speed** is a multiple of market time: `600` (default) plays a full day in about 40 seconds, `60` plays five market minutes in five seconds, `1` is real time and `0` doesn't wait at all. Change it on the dashboard while a replay runs, or set `"replay_speed"` in the config. The old `replay_delay_seconds` setting is no longer read.
+Press Stop before changing mode. For tests, `"replay_source"` also accepts `"fixture"`, `"medium"` and `"hard"` (generated days from `app/scenarios.py`), and `"replay_speed"` is a multiple of market time (`150` by default, `0` doesn't wait).
 
 ### Runs
 
-Every replay and every live market day is stored as its own **run**. Replaying the same day again creates a new run, so trades, P&L and the daily loss limit never mix between replays, and nothing has to be deleted. Pick a run from **Showing** on the dashboard; the read APIs (`/api/trades`, `/api/positions`, `/api/signals`, `/api/orders`, `/api/pnl`, `/api/status`) take `?run_id=`, and `/api/runs` lists them. `DELETE /api/runs/{id}` removes one run. Records created before runs existed are kept under a single "legacy" run.
+Every replay and every live market day is stored as its own **run**. Replaying the same day again creates a new run, so trades, P&L and the daily loss limit never mix between replays, and nothing has to be deleted. The dashboard shows the current run; for older ones, the read APIs (`/api/trades`, `/api/positions`, `/api/signals`, `/api/orders`, `/api/pnl`, `/api/status`) take `?run_id=`, and `/api/runs` lists them. `DELETE /api/runs/{id}` removes one run. Records created before runs existed are kept under a single "legacy" run.
 
 ### Live auto-start
 
@@ -112,7 +102,7 @@ Use `tradewing.local.example.json` as a complete template. The file is ignored b
 
 The dashboard will authenticate once at start, load Angel One's instrument master, select the nearest-expiry NIFTY and SENSEX index options around the live spot price, and subscribe to quotes. The existing ORB/risk engine then receives completed 5-minute candles and keeps simulated entries, exits, and journal records in SQLite. A session must be started again after it expires or after the app restarts.
 
-To return to the deterministic fixture replay, edit `tradewing.local.json` and set:
+To open in Simulation mode again, edit `tradewing.local.json` and set:
 
 ```json
 "market_data_provider": "replay"

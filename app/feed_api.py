@@ -39,7 +39,8 @@ def feed_router(settings: Settings, factories: dict[str, Callable[[Settings], Fe
 
     def connect(key: str) -> FeedSource:
         with lock:
-            if key not in sources:
+            # A source running without a login is rebuilt each time, so a new login is picked up at once.
+            if key not in sources or getattr(sources[key], "login_missing", False):
                 try:
                     sources[key] = factories[key](settings)
                 except FeedError as exc:
@@ -79,11 +80,11 @@ def feed_router(settings: Settings, factories: dict[str, Callable[[Settings], Fe
     @router.get("/quote")
     def quote(source: str | None = None, index: str = "NIFTY"):
         key, name = pick(source), check_index(index)
-        last = call(key, lambda s: s.quote(name))
+        last, delayed = call(key, lambda s: (s.quote(name), getattr(s, "login_missing", False)))
         now = datetime.now(IST)
         return {
             "source": key, "index": name, "time": now.isoformat(timespec="seconds"), "market_open": market_open(now),
-            "price": last.price if last else None,
+            "price": last.price if last else None, "delayed": delayed,
             "previous_close": last.previous_close if last else None,
         }
 
@@ -104,9 +105,9 @@ def feed_router(settings: Settings, factories: dict[str, Callable[[Settings], Fe
                     snapshot = src.options(name, spot, today)
                 except Exception as exc:  # option prices are a bonus
                     options_error = str(exc)
-            return last, raw, bars, snapshot, options_error
+            return last, raw, bars, snapshot, options_error, getattr(src, "login_missing", False)
 
-        last, raw, bars, snapshot, options_error = call(key, run)
+        last, raw, bars, snapshot, options_error, delayed = call(key, run)
         stats = None
         if bars:
             stats = {
@@ -124,7 +125,7 @@ def feed_router(settings: Settings, factories: dict[str, Callable[[Settings], Fe
                 "breakout": {"direction": hit[0], "time": hit[1].timestamp[11:16], "close": hit[1].close} if hit else None,
             }
         return {
-            "source": key, "source_name": SOURCE_NAMES[key], "index": name, "day": today.isoformat(),
+            "source": key, "source_name": SOURCE_NAMES[key] + (" (no login)" if delayed else ""), "delayed": delayed, "index": name, "day": today.isoformat(),
             "interval": interval, "time": now.isoformat(timespec="seconds"), "market_open": market_open(now),
             "quote": {"price": last.price, "previous_close": last.previous_close} if last else None,
             "stats": stats, "opening_range": orb, "outside_hours_dropped": len(raw) - len(bars),

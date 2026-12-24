@@ -4,8 +4,8 @@
   "trading_mode": "paper",
   "database_url": "sqlite:///./tradewing.db",
   "fixture_path": "data/fixtures/replay.json",
-  "replay_speed": 600,
-  "replay_source": "medium",
+  "replay_speed": 150,
+  "replay_source": "history",
   "strategy": {
     "opening_range_minutes": 15,
     "candle_interval_minutes": 5

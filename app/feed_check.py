@@ -21,7 +21,7 @@ import csv
 import sys
 import time as clock
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Callable, Protocol
 from urllib.parse import quote
@@ -143,14 +143,43 @@ class UpstoxSource:
         return OptionSnapshot(expiry, lot_size, rows)
 
 
+class UpstoxPublicSource(UpstoxSource):
+    """Upstox without a login: index candles only.
+
+    The price is the close of the latest 1-minute candle, so it can be about a minute old.
+    """
+
+    name = "Upstox (no login)"
+    login_missing = True
+    _previous: dict[tuple[str, date], float | None] = {}  # yesterday's close does not change during the day
+
+    def quote(self, index_name: str) -> Quote | None:
+        today = date.today()
+        bars = self.candles(index_name, today, 1)
+        bars = [bar for bar in bars if MARKET_OPEN <= _clock(bar) < MARKET_CLOSE]
+        return Quote(bars[-1].close, self._previous_close(index_name, today)) if bars else None
+
+    def _previous_close(self, index_name: str, today: date) -> float | None:
+        if (index_name, today) not in self._previous:
+            key = quote(UPSTOX_KEYS[index_name], safe="")
+            start, end = today - timedelta(days=15), today - timedelta(days=1)
+            data = self.client._get(f"/v3/historical-candle/{key}/days/1/{end}/{start}") or {}
+            rows = sorted(data.get("candles") or [], key=lambda row: row[0])
+            self._previous[(index_name, today)] = float(rows[-1][4]) if rows else None
+        return self._previous[(index_name, today)]
+
+    def options(self, index_name: str, spot: float, today: date) -> OptionSnapshot | None:
+        raise FeedError("option prices need today's Upstox login: run `python -m app.history login`")
+
+
 def upstox_source(settings: Settings) -> UpstoxSource:
     from .history.settings import load_history_settings
     from .history.upstox import UpstoxClient, UpstoxError, resolve_token
 
     try:
         token = resolve_token(load_history_settings())
-    except UpstoxError as exc:
-        raise FeedError(f"Upstox login needed: {exc}") from exc
+    except UpstoxError:
+        return UpstoxPublicSource(UpstoxClient(None), settings.expiry_day_rule)
     return UpstoxSource(UpstoxClient(token), settings.expiry_day_rule)
 
 

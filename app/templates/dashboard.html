@@ -26,9 +26,9 @@
     /* Header */
     header { position: sticky; top: 0; z-index: 5; background: rgba(13, 17, 23, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
     .bar { max-width: 1320px; margin: auto; padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-    .brand { font-size: 18px; font-weight: 700; letter-spacing: .01em; margin-right: auto; }
+    .brand { font-size: 18px; font-weight: 700; letter-spacing: .01em; margin-right: 12px; }
     .brand small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
-    .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pills:not([hidden]) { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     /* Badges and pills */
     .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--grey-bg); color: var(--muted); }
@@ -57,15 +57,18 @@
     .track { flex: 1; height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
     .fill { height: 100%; width: 0; background: var(--blue); transition: width .3s; }
 
-    /* Run picker and schedule */
-    .runbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex-basis: 100%; font-size: 13px; }
-    .runbar label { color: var(--muted); }
-    .replay-opts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex-basis: 100%; font-size: 13px; }
-    .replay-opts label { color: var(--muted); }
-    .replay-opts select { min-width: 0; }
+    /* Mode switch and simulation day */
+    .mode-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex-basis: 100%; font-size: 13px; }
+    .mode-row label { color: var(--muted); }
+    .mode-row input[type=date] { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color-scheme: dark; }
+    .mode-row [hidden] { display: none; }
+    #sim-opts { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    #sim-opts[hidden] { display: none; }
+    .run-title { font-weight: 600; margin: 16px 0 0; }
+    .trader-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 12px; }
+    .trader-charts[hidden] { display: none; }
+    .trader-charts .chart-card { margin-top: 8px; min-width: 0; }
     select { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; max-width: 100%; }
-    #run-select { width: min(100%, 620px); text-overflow: ellipsis; }
-    .viewing-old { color: var(--amber); font-weight: 600; }
     .schedule { flex-basis: 100%; display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
     .schedule.show { display: flex; }
     .schedule .err { color: var(--red); }
@@ -144,6 +147,44 @@
     .help p { margin: 6px 0; color: var(--muted); } .help strong { color: var(--text); }
     .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
+
+    /* Main pages: Trader, History, Live feed */
+    .pages { display: flex; gap: 4px; margin-right: auto; }
+    .page-link { padding: 7px 14px; border-radius: 8px; color: var(--muted); font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .page-link:hover { color: var(--text); background: var(--panel-2); }
+    .page-link[aria-current="page"] { color: var(--blue); background: var(--blue-bg); }
+
+    /* History page */
+    .hist-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: 13px; }
+    .hist-controls label { color: var(--muted); }
+    .hist-controls input[type=date] { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color-scheme: dark; }
+    .hist-controls button { padding: 6px 11px; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 6px 11px; }
+    .seg button[aria-pressed="true"] { background: var(--blue-bg); color: var(--blue); }
+    .chart-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-top: 12px; position: relative; }
+    .chart-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+    .chart-head .muted { font-size: 12px; }
+    .chart-card svg { display: block; width: 100%; }
+    .chart-card svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+    .chart-card .grid line { stroke: var(--line); stroke-width: 1; }
+    .hist-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+    .hist-stats .kpi { padding: 10px 12px; }
+    .hist-stats .kpi .value { font-size: 19px; }
+    .tip { position: absolute; pointer-events: none; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.45); white-space: nowrap; display: none; z-index: 2; }
+    .tip b { color: var(--text); } .tip div { color: var(--muted); }
+    .swatch { display: inline-block; width: 14px; height: 0; border-top: 2px dashed var(--amber); vertical-align: middle; margin-right: 4px; }
+
+    /* Live feed page */
+    .feed-quote { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+    .feed-quote .price { font-size: 30px; font-weight: 700; }
+    .feed-quote .flash-up { color: var(--green); } .feed-quote .flash-down { color: var(--red); }
+    .feed-ticks { font-size: 12px; max-height: 150px; overflow-y: auto; margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 14px; }
+    .feed-status { font-size: 12px; }
+    .feed-status .err { color: var(--red); }
+    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 6px; animation: pulse 1.4s infinite; }
+    @keyframes pulse { 50% { opacity: .25; } }
+
     /* Banner and toast */
     .banner { display: none; margin-bottom: 12px; padding: 10px 14px; border-radius: var(--radius); background: var(--red-bg); color: var(--red); border: 1px solid var(--red); font-weight: 600; }
     .banner.show { display: block; }
@@ -157,12 +198,16 @@
   <header>
     <div class="bar">
       <div class="brand">TradeWing <small>ORB paper trading · NIFTY &amp; SENSEX</small></div>
-      <div class="pills">
+      <nav class="pages" aria-label="Pages">
+        <a class="page-link" href="#trader" title="Paper trading: controls, P&amp;L, positions, trades, signals and orders">Trader</a>
+        <a class="page-link" href="#history" title="Downloaded 1-minute index candles (Upstox)">History</a>
+        <a class="page-link" href="#livefeed" title="Today's prices from Upstox or Angel One (read-only)">Live feed</a>
+      </nav>
+      <div class="pills" id="trader-pills">
         <span class="badge" id="feed-pill"><span class="dot"></span><span>Loading…</span></span>
         <span class="badge" id="source-pill">—</span>
         <span class="badge amber" title="Orders are simulated. No live order is ever sent.">PAPER · live orders off</span>
         <span class="badge" id="clock-pill" title="Market time of the last event processed">Last event —</span>
-        <span class="badge" id="run-pill" title="The run shown on this page">Run —</span>
       </div>
     </div>
   </header>
@@ -170,47 +215,42 @@
   <main>
     <div class="banner" id="offline">Can't reach the TradeWing server. Retrying…</div>
 
+    <div class="page" data-page="trader">
     <div class="controls">
-      <button class="primary" id="btn-start" data-action="/api/simulation/start" title="Start the fixture replay or connect to the Angel One feed">▶ Start</button>
+      <div class="mode-row">
+        <span class="seg" id="mode-switch" role="group" aria-label="Mode">
+          <button data-mode="simulation" aria-pressed="true" title="Plays one stored market day">Simulation</button>
+          <button data-mode="real" aria-pressed="false" title="Live market prices with paper orders. No real order is ever sent.">Real</button>
+        </span>
+        <span id="sim-opts">
+          <label for="sim-day">Day</label>
+          <input type="date" id="sim-day" title="Any full trading day from the last 6 months of stored data">
+          <button id="sim-random" title="Pick a day at random">🎲 Random day</button>
+        </span>
+        <span class="muted" id="mode-note"></span>
+      </div>
+      <button class="primary" id="btn-start" data-action="/api/simulation/start">▶ Start</button>
       <button id="btn-pause" data-action="/api/simulation/pause" title="Stop taking new prices; keeps everything as it is">❚❚ Pause</button>
       <button id="btn-resume" data-action="/api/simulation/resume" title="Continue from where it paused">▶ Resume</button>
       <button id="btn-stop" data-action="/api/simulation/stop" title="Stop the data feed. Open positions stay open.">■ Stop</button>
-      <button id="btn-restart" data-action="/api/simulation/restart" title="Replay only: play the day again from 09:15 as a new run. Earlier runs are kept.">↺ Replay again</button>
       <span class="spacer"></span>
       <button class="danger" id="btn-squareoff" data-action="/api/risk/square-off" data-confirm="Close every open paper position at the latest bid?" title="Close all open paper positions at the latest bid">⚠ Square off all</button>
-      <div class="replay-opts" id="replay-opts">
-        <label for="source-select">Level</label>
-        <select id="source-select" title="Difficulty of the next generated replay day. Live mode is set in the config file.">
-          <option value="medium">Medium · steady trends, tight spreads</option>
-          <option value="hard">Hard · fake breakouts, shakeouts, wide spreads</option>
-        </select>
-        <label for="speed-select">Speed</label>
-        <select id="speed-select" title="How fast market time passes. Can be changed while a replay runs.">
-          <option value="0">Instant</option>
-          <option value="3000">Very fast · a day in ~8 s</option>
-          <option value="600">Fast · a day in ~40 s</option>
-          <option value="150">Medium · 5 min in 2 s</option>
-          <option value="60">Slow · 5 min in 5 s</option>
-          <option value="1">Real time</option>
-        </select>
-        <span class="muted" id="source-note"></span>
-      </div>
-      <div class="runbar">
-        <label for="run-select">Showing</label>
-        <select id="run-select" title="Each replay and each live day is a separate run. Pick one to see its trades."></select>
-        <span id="run-note" class="muted"></span>
-        <button id="btn-delete-run" title="Delete the selected run and all its records">🗑 Delete run</button>
-      </div>
       <div class="schedule" id="schedule"><span class="badge blue" id="schedule-badge">AUTO</span><span id="schedule-text"></span></div>
       <div class="progress" id="progress"><span id="progress-text">—</span><div class="track"><div class="fill" id="progress-fill"></div></div></div>
     </div>
 
+    <p class="run-title" id="run-title"></p>
     <div class="kpis">
       <div class="kpi hero" id="kpi-pnl"><div class="label">Realised P&amp;L</div><div class="value num" id="pnl">0.00</div><div class="sub" id="pnl-sub">this run · per unit · closed trades</div></div>
       <div class="kpi"><div class="label">Win rate</div><div class="value num" id="winrate">—</div><div class="sub" id="winloss">0 wins · 0 losses</div></div>
       <div class="kpi link" data-goto="trades" title="Show closed trades"><div class="label">Closed trades</div><div class="value num" id="closed-trades">0</div><div class="sub" id="avg-trade">avg —</div></div>
       <div class="kpi link" data-goto="positions" title="Show open positions"><div class="label">Open positions</div><div class="value num" id="open-positions">0</div><div class="sub">max 1 per index</div></div>
       <div class="kpi link" data-goto="signals" title="Show signals"><div class="label">Signals</div><div class="value num" id="signal-count">0</div><div class="sub" id="signal-sub">0 accepted · 0 blocked</div></div>
+    </div>
+
+    <div class="trader-charts" id="trader-charts" hidden>
+      <div class="chart-card"><div class="chart-head"><h2>NIFTY</h2><span class="muted num" id="trader-note-NIFTY"></span></div><div id="trader-chart-NIFTY"></div></div>
+      <div class="chart-card"><div class="chart-head"><h2>SENSEX</h2><span class="muted num" id="trader-note-SENSEX"></span></div><div id="trader-chart-SENSEX"></div></div>
     </div>
 
     <section class="tabs-panel">
@@ -234,10 +274,11 @@
       <details>
         <summary>How the controls and colours work</summary>
         <div class="body help">
-          <p><strong>Start</strong> runs the fixture replay or connects to the Angel One feed. It never sends a live order. <strong>Pause / Resume</strong> stop and continue taking prices. <strong>Stop</strong> ends the feed but leaves open positions open.</p>
-          <p><strong>Runs:</strong> every replay and every live market day is saved as its own run, so replaying the same day again never mixes its trades or P&amp;L with an earlier replay. <strong>Showing</strong> picks which run the page displays; "Current run" follows whatever is running now. <strong>Replay again</strong> (replay only) plays the day again as a new run, and Start does the same once a replay has finished. <strong>Delete run</strong> removes one run you no longer need.</p>
-          <p><strong>Data:</strong> "Random day" generates a new full trading day (09:15–15:30) for every run, giving each index one setup: breakout to target, false breakout to stop, breakout then square-off, no breakout, or a late breakout after 14:30. The run name lists the setups and the seed, so a day can be reproduced. "Smoke-test file" plays the short fixed file. <strong>Speed</strong> sets how fast market time passes and can be changed mid-replay.</p>
-          <p><strong>Live auto-start:</strong> with the Angel One feed, TradeWing connects by itself on trading days at the configured time (default 09:00 IST) and disconnects after the close (default 15:35), skipping weekends and the holidays listed in the config. If you press Stop, it stays stopped for the rest of that day. <strong>Square off all</strong> closes every open position at the latest bid and records it as EMERGENCY.</p>
+          <p><strong>Simulation</strong> plays one stored market day for NIFTY and SENSEX together, five market minutes every two seconds, so a full day takes about two and a half minutes. Pick any full trading day from the last 6 months, or a random one. Start always plays the day from 09:15.</p>
+          <p><strong>Option prices in a simulation are estimated</strong> from the index price unless that day's option candles have been downloaded. The signals come from real index prices, but treat the P&amp;L as a rough guide: real premiums and spreads differ.</p>
+          <p><strong>Real</strong> uses live market prices and trades on paper. No real order is ever sent. It needs the daily login of your live data source, and runs in market hours only. A breakout that happened before you pressed Start is not chased.</p>
+          <p><strong>Pause / Resume</strong> stop and continue taking prices. <strong>Stop</strong> ends the feed but leaves open positions open. <strong>Square off all</strong> closes every open position at the latest bid and records it as EMERGENCY. To change mode, press Stop first.</p>
+          <p><strong>Charts:</strong> dashed lines are the opening range. ▲ and ▼ mark signals (amber when blocked), and ✕ marks the exit.</p>
           <p>Buttons are greyed out when they don't apply to the current state.</p>
           <div class="legend">
             <span class="badge green">▲ UP / CE / profit / TARGET</span>
@@ -249,6 +290,39 @@
         </div>
       </details>
     </section>
+    </div>
+
+    <div class="page" data-page="history" hidden>
+      <div class="hist-controls">
+        <label>Index</label>
+        <span class="seg" id="hist-index"></span>
+        <label for="hist-date">Day</label>
+        <button id="hist-prev" title="Previous trading day">◀</button>
+        <input type="date" id="hist-date">
+        <button id="hist-next" title="Next trading day">▶</button>
+        <label>Candle</label>
+        <span class="seg" id="hist-interval"></span>
+        <span class="spacer" style="flex:1"></span>
+        <span class="muted" id="hist-coverage"></span>
+      </div>
+      <div id="hist-body"></div>
+    </div>
+
+    <div class="page" data-page="livefeed" hidden>
+      <div class="hist-controls">
+        <label>Source</label>
+        <span class="seg" id="feed-source"></span>
+        <label>Index</label>
+        <span class="seg" id="feed-index"></span>
+        <label>Candle</label>
+        <span class="seg" id="feed-interval"></span>
+        <button id="feed-refresh" title="Read today's candles and option prices again">↻ Check now</button>
+        <button id="feed-watch" title="Read the live price every 2 seconds">▶ Watch live</button>
+        <span class="spacer" style="flex:1"></span>
+        <span class="muted feed-status" id="feed-status"></span>
+      </div>
+      <div id="feed-body"></div>
+    </div>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -291,25 +365,23 @@
     function renderFeed(status) {
       const states = {
         running: ['green', 'Running', true], starting: ['blue', 'Connecting', true], paused: ['amber', 'Paused', false],
-        completed: ['blue', 'Replay complete', false], stopped: ['', 'Stopped', false], error: ['red', 'Feed error', false],
+        completed: ['blue', 'Simulation complete', false], stopped: ['', 'Stopped', false], error: ['red', 'Feed error', false],
       };
       const [color, text, pulse] = states[status.replay_status] || ['', status.replay_status, false];
       const pill = $('feed-pill');
       pill.className = `badge ${color}`;
       pill.innerHTML = `<span class="dot ${pulse ? 'pulse' : ''}"></span><span>${esc(text)}</span>`;
-      const isReplay = status.market_data_provider !== 'angel_one';
-      const levels = {medium: ['Medium', 'blue'], hard: ['Hard', 'amber'], fixture: ['Smoke-test file', '']};
-      const [levelName, levelColor] = isReplay ? (levels[status.replay_source] || [status.replay_source, '']) : ['Angel One live', 'green'];
-      $('source-pill').className = `badge ${levelColor}`;
-      $('source-pill').textContent = isReplay
-        ? `${levelName} replay${status.replay_seed ? ' · seed ' + status.replay_seed : ''}`
-        : 'Live · Angel One';
+      const isReplay = status.feed_mode !== 'real';
+      const liveName = status.market_data_provider === 'angel_one' ? 'Angel One' : 'Upstox';
+      $('source-pill').className = `badge ${isReplay ? 'blue' : 'green'}`;
+      $('source-pill').textContent = isReplay ? 'Simulation' : `Real prices · ${liveName}`;
       $('clock-pill').textContent = status.last_timestamp ? `Last event ${hhmm(status.last_timestamp)}` : 'Last event —';
 
       const p = status.progress || {};
       if (p.total) {
-        $('progress-text').textContent = `${p.current} / ${p.total} events`;
-        $('progress-fill').style.width = `${Math.round(100 * p.current / p.total)}%`;
+        const share = Math.round(100 * p.current / p.total);
+        $('progress-text').textContent = p.current ? `${hhmm(status.last_timestamp)} · ${share}%` : 'Ready';
+        $('progress-fill').style.width = `${share}%`;
       } else {
         $('progress-text').textContent = `${p.current ?? 0} price updates received${p.error ? ' · ' + p.error : ''}`;
         $('progress-fill').style.width = status.replay_status === 'running' ? '100%' : '0';
@@ -317,11 +389,10 @@
 
       const s = status.replay_status;
       $('btn-start').disabled = !['stopped', 'error', 'completed'].includes(s);
-      $('btn-start').title = s === 'completed' ? 'Replay finished. Start plays the day again as a new run.' : 'Start the fixture replay or connect to the Angel One feed';
+      $('btn-start').title = isReplay ? 'Play the chosen day from 09:15' : 'Connect to live prices and trade on paper';
       $('btn-pause').disabled = s !== 'running';
       $('btn-resume').disabled = s !== 'paused';
       $('btn-stop').disabled = !['running', 'paused', 'starting'].includes(s);
-      $('btn-restart').hidden = !isReplay;
       $('btn-squareoff').disabled = !status.open_positions;
     }
 
@@ -423,7 +494,7 @@
         ['Target', `${pct(config.target_pct)} above entry premium`],
         ['Max daily loss', money(config.max_daily_loss)],
         ['Quantity per trade', config.max_position_quantity],
-        ['Market data', config.market_data_provider === 'angel_one' ? 'Angel One live' : 'Fixture replay'],
+        ['Market data', 'Simulation uses stored days; Real uses live prices'],
         ['Angel One credentials', config.angel_one_credentials_configured ? 'configured' : 'not set'],
         ['Config file', config.config_file],
       ];
@@ -431,60 +502,66 @@
     }
 
     let configLoaded = false;
-    let selectedRun = localStorage.getItem('tradewing-run') || '';  // '' = follow the current run
-    const scoped = path => selectedRun ? `${path}?run_id=${encodeURIComponent(selectedRun)}` : path;
+    let simDays = [], modeBusy = false;
 
-    function runLabel(run) {
-      const status = {running: 'running', completed: 'finished', stopped: 'stopped'}[run.status] || run.status;
-      return `#${run.id} · ${run.label} · ${run.trade_count} trade${run.trade_count === 1 ? '' : 's'} · ${signed(run.realized_pnl)} · ${status}`;
+    async function loadSimDays() {
+      try { simDays = (await feedFetch('/api/simulation/days')).days; }
+      catch (error) { $('mode-note').textContent = error.message; return; }
+      const input = $('sim-day');
+      if (!simDays.length) { $('mode-note').textContent = 'No stored days yet. Run: python3 -m app.history index'; return; }
+      input.min = simDays[0]; input.max = simDays[simDays.length - 1];
+      const saved = localStorage.getItem('sim-day');
+      input.value = simDays.includes(saved) ? saved : simDays[simDays.length - 1];
+    }
+    function pickSimDay(day) {
+      // A weekend or holiday moves to the trading day before it.
+      const valid = simDays.filter(d => d <= day).pop() || simDays[0];
+      if (!valid) return;
+      if (valid !== day) toast(`${dateLabel(day)} has no full session; using ${dateLabel(valid)}`);
+      $('sim-day').value = valid; localStorage.setItem('sim-day', valid);
     }
 
-    function renderRuns(data, status) {
-      const select = $('run-select');
-      const runs = data.runs || [];
-      if (selectedRun && !runs.some(r => String(r.id) === selectedRun)) { selectedRun = ''; localStorage.removeItem('tradewing-run'); }
-      const current = runs.find(r => r.id === data.current_run_id) || runs[0];
-      const live = runs.filter(r => r.kind === 'live'), replays = runs.filter(r => r.kind !== 'live');
-      const group = (title, items) => items.length
-        ? `<optgroup label="${esc(title)}">` + items.map(r => `<option value="${r.id}">${esc(runLabel(r))}</option>`).join('') + '</optgroup>'
-        : '';
-      const limit = data.replay_history_limit;
-      const options = [`<option value="">Current run${current ? ` (#${current.id})` : ''}</option>`,
-        group(limit ? `Last ${limit} replays` : 'Replays', replays), group('Live days', live)];
-      const html = options.join('');
-      if (select.dataset.html !== html && document.activeElement !== select) { select.innerHTML = html; select.dataset.html = html; }
-      if (document.activeElement !== select) select.value = selectedRun;
-      const shownId = selectedRun ? Number(selectedRun) : status.run_id;
-      const shown = runs.find(r => r.id === shownId);
-      $('run-pill').textContent = shown ? `Run #${shown.id}` : 'No runs yet';
-      const old = selectedRun && Number(selectedRun) !== data.current_run_id;
-      $('run-note').innerHTML = old ? '<span class="viewing-old">Viewing an earlier run</span>' : '';
+    function renderMode(status) {
+      const real = status.feed_mode === 'real';
       const active = ['running', 'paused', 'starting'].includes(status.replay_status);
-      $('btn-delete-run').disabled = !shown || (shown.id === data.current_run_id && active);
-      $('btn-delete-run').dataset.run = shown ? shown.id : '';
+      document.querySelectorAll('#mode-switch button').forEach(button => {
+        const on = button.dataset.mode === status.feed_mode;
+        button.setAttribute('aria-pressed', String(on));
+        button.disabled = !on && (active || modeBusy);
+      });
+      $('sim-opts').hidden = real;
+      $('sim-day').disabled = $('sim-random').disabled = active;
+      if (real) $('mode-note').textContent = 'Live prices, paper orders. No real order is ever sent.';
+      else if (simDays.length) $('mode-note').textContent = '';
+      const estimated = !real && ['estimated', 'mixed'].includes(status.option_prices);
+      $('run-title').innerHTML = !status.run_id ? '' : status.simulation_day
+        ? `${esc(dateLabel(status.simulation_day))} ${estimated ? badge('Option prices estimated', 'amber') : ''}`
+        : esc(status.run_label);
+      $('pnl-sub').textContent = real ? 'today · closed trades' : `per unit${estimated ? ' · estimated' : ''} · closed trades`;
     }
 
-    function renderReplayOptions(status) {
-      const isReplay = status.market_data_provider !== 'angel_one';
-      $('replay-opts').hidden = !isReplay;
-      if (!isReplay) return;
-      const source = $('source-select'), speed = $('speed-select');
-      if (status.replay_source === 'fixture' && ![...source.options].some(o => o.value === 'fixture')) {
-        source.add(new Option('Smoke-test file (set in config)', 'fixture'));
-      }
-      if (document.activeElement !== source) source.value = status.replay_source;
-      if (document.activeElement !== speed) {
-        const value = String(status.replay_speed);
-        if (![...speed.options].some(o => o.value === value)) speed.add(new Option(`${value}× market time`, value));
-        speed.value = value;
-      }
-      const active = ['running', 'paused'].includes(status.replay_status);
-      $('source-note').textContent = active ? 'Level applies from the next run' : '';
+    // Charts of the current run --------------------------------------------------
+    let traderCharts = null;
+    async function refreshTraderCharts() {
+      const next = await get('/api/chart');
+      if (JSON.stringify(next) === JSON.stringify(traderCharts)) return;
+      traderCharts = next;
+      drawTraderCharts();
+    }
+    function drawTraderCharts() {
+      const box = $('trader-charts');
+      box.hidden = !traderCharts?.charts.some(c => c.candles.length);
+      if (box.hidden || box.closest('[hidden]')) return;
+      traderCharts.charts.forEach(c => {
+        const last = c.candles[c.candles.length - 1], orb = c.opening_range;
+        $(`trader-note-${c.index}`).textContent = last ? `${money(last.c)}${orb ? ` · range ${money(orb.low)} – ${money(orb.high)}` : ''}` : 'waiting for prices';
+        drawCandles(`trader-chart-${c.index}`, {...c, day: 'this run', slots: last ? Math.ceil((930 - Number(c.candles[0].t.slice(0, 2)) * 60 - Number(c.candles[0].t.slice(3))) / c.interval) : 0, height: 260});
+      });
     }
 
     function renderSchedule(status) {
       const sched = status.schedule || {};
-      const live = status.market_data_provider === 'angel_one';
+      const live = status.feed_mode === 'real';
       $('schedule').classList.toggle('show', live);
       if (!live) return;
       $('schedule-badge').textContent = sched.enabled ? 'AUTO' : 'MANUAL';
@@ -500,15 +577,14 @@
     }
     async function refresh() {
       try {
-        const [status, positions, signals, orders, trades, pnl, runs] = await Promise.all([
-          get(scoped('/api/status')), get(scoped('/api/positions')), get(scoped('/api/signals')),
-          get(scoped('/api/orders')), get(scoped('/api/trades')), get(scoped('/api/pnl')), get('/api/runs'),
+        const [status, positions, signals, orders, trades, pnl] = await Promise.all([
+          get('/api/status'), get('/api/positions'), get('/api/signals'),
+          get('/api/orders'), get('/api/trades'), get('/api/pnl'), refreshTraderCharts(),
         ]);
         $('offline').classList.remove('show');
         renderFeed(status);
-        renderRuns(runs, status);
+        renderMode(status);
         renderSchedule(status);
-        renderReplayOptions(status);
         renderKpis(status, pnl, signals, trades);
         renderPositions(positions);
         renderTrades(trades);
@@ -534,9 +610,10 @@
         if (button.dataset.confirm && !confirm(button.dataset.confirm)) return;
         button.disabled = true;
         try {
-          const response = await fetch(button.dataset.action, {method: 'POST'});
+          let action = button.dataset.action;
+          if (button.id === 'btn-start' && !$('sim-opts').hidden && $('sim-day').value) action += `?day=${$('sim-day').value}`;
+          const response = await fetch(action, {method: 'POST'});
           const body = await response.json().catch(() => ({}));
-          if (response.ok && 'run_id' in body) { selectedRun = ''; localStorage.removeItem('tradewing-run'); }
           if (!response.ok) toast(body.detail || `Request failed (${response.status})`, 'error');
           else if ('closed_positions' in body) toast(`Closed ${body.closed_positions} position${body.closed_positions === 1 ? '' : 's'}`);
           else toast(`${button.textContent.replace(/^[^A-Za-z]+/, '')}: ${label(body.status)}`);
@@ -547,36 +624,424 @@
       });
     });
 
-    async function postSetting(path, okText) {
-      const response = await fetch(path, {method: 'POST'});
-      const body = await response.json().catch(() => ({}));
-      toast(response.ok ? okText : (body.detail || `Request failed (${response.status})`), response.ok ? 'ok' : 'error');
+    document.querySelectorAll('#mode-switch button').forEach(button => button.addEventListener('click', async () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      modeBusy = true;
+      try {
+        const response = await fetch(`/api/mode?mode=${button.dataset.mode}`, {method: 'POST'});
+        const body = await response.json().catch(() => ({}));
+        toast(response.ok ? `${button.textContent} mode` : (body.detail || `Request failed (${response.status})`), response.ok ? 'ok' : 'error');
+      } catch (error) { toast('Could not reach the server', 'error'); }
+      modeBusy = false;
       await refresh();
+    }));
+    $('sim-day').addEventListener('change', event => event.target.value && pickSimDay(event.target.value));
+    $('sim-random').addEventListener('click', () => {
+      const others = simDays.filter(d => d !== $('sim-day').value);
+      if (others.length) pickSimDay(others[Math.floor(Math.random() * others.length)]);
+    });
+
+    // History page ----------------------------------------------------------------
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    const hist = {summary: null, index: localStorage.getItem('hist-index') || 'NIFTY', day: null,
+                  interval: Number(localStorage.getItem('hist-interval') || 5), daily: {}, dayData: null, loaded: false};
+    const fmt0 = v => Number(v).toLocaleString('en-IN', {maximumFractionDigits: 0});
+    const niceTicks = (lo, hi, count = 5) => {
+      const span = hi - lo || 1, raw = span / count, mag = 10 ** Math.floor(Math.log10(raw));
+      const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+      const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v); return out;
+    };
+    const dateLabel = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', {weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'});
+
+    function segmented(el, items, current, onPick) {
+      el.innerHTML = items.map(([value, text]) => `<button aria-pressed="${String(value) === String(current)}" data-v="${esc(value)}">${esc(text)}</button>`).join('');
+      el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => onPick(b.dataset.v)));
     }
-    $('speed-select').addEventListener('change', event => {
-      const option = event.target.selectedOptions[0];
-      postSetting(`/api/simulation/speed?speed=${event.target.value}`, `Speed: ${option.text}`);
-    });
-    $('source-select').addEventListener('change', event => {
-      const option = event.target.selectedOptions[0];
-      postSetting(`/api/simulation/source?source=${event.target.value}`, `Next run plays: ${option.text}`);
-    });
 
-    $('run-select').addEventListener('change', event => {
-      selectedRun = event.target.value;
-      if (selectedRun) localStorage.setItem('tradewing-run', selectedRun); else localStorage.removeItem('tradewing-run');
-      refresh();
-    });
+    async function histInit() {
+      if (hist.loaded) return;
+      hist.loaded = true;
+      try {
+        hist.summary = await get('/api/history/summary');
+      } catch (error) {
+        hist.loaded = false;
+        $('hist-body').innerHTML = empty('Could not load the history summary. Is the history extras package installed (pandas, duckdb)?');
+        return;
+      }
+      const indices = hist.summary.indices;
+      if (!indices.length) {
+        $('hist-body').innerHTML = empty('No history downloaded yet. Run: python -m app.history index --index NIFTY');
+        return;
+      }
+      if (!indices.some(i => i.index === hist.index)) hist.index = indices[0].index;
+      await histSelectIndex(hist.index);
+    }
 
-    $('btn-delete-run').addEventListener('click', async () => {
-      const id = $('btn-delete-run').dataset.run;
-      if (!id || !confirm(`Delete run #${id} and all its signals, orders and trades? This cannot be undone.`)) return;
-      const response = await fetch(`/api/runs/${id}`, {method: 'DELETE'});
+    function histControls() {
+      const info = hist.summary.indices.find(i => i.index === hist.index);
+      segmented($('hist-index'), hist.summary.indices.map(i => [i.index, i.index]), hist.index, histSelectIndex);
+      segmented($('hist-interval'), hist.summary.intervals.map(m => [m, m < 60 ? `${m}m` : '1h']), hist.interval, v => {
+        hist.interval = Number(v); localStorage.setItem('hist-interval', v); histLoadDay(hist.day);
+      });
+      const input = $('hist-date');
+      input.min = info.first_day; input.max = info.last_day; input.value = hist.day || '';
+      $('hist-coverage').textContent = `${info.first_day} → ${info.last_day} · ${fmt0(info.days)} days · ${fmt0(info.candles)} one-minute candles` +
+        (info.option_contracts ? ` · ${info.option_contracts} option contracts` : ' · no option data');
+      $('hist-prev').disabled = !hist.dayData?.prev_day;
+      $('hist-next').disabled = !hist.dayData?.next_day;
+    }
+
+    async function histSelectIndex(name) {
+      hist.index = name; localStorage.setItem('hist-index', name);
+      if (!hist.daily[name]) hist.daily[name] = (await get(`/api/history/daily?index=${encodeURIComponent(name)}`)).days;
+      const days = hist.daily[name];
+      const wanted = hist.day && days.some(d => d.day === hist.day) ? hist.day : days[days.length - 1]?.day;
+      await histLoadDay(wanted);
+    }
+
+    async function histLoadDay(day) {
+      if (!day) return;
+      try {
+        hist.dayData = await get(`/api/history/day?index=${encodeURIComponent(hist.index)}&day=${day}&interval=${hist.interval}`);
+        hist.day = hist.dayData.day;
+      } catch (error) {
+        toast(`No ${hist.index} candles stored for ${day}`, 'error');
+        histControls();
+        return;
+      }
+      histControls();
+      histRender();
+    }
+
+    function histRender() {
+      const d = hist.dayData, s = d.stats, orb = d.opening_range;
+      const change = s.change == null ? '<span class="muted">—</span>'
+        : `<span class="${tone(s.change)}">${signed(s.change)} (${s.change_pct > 0 ? '+' : ''}${s.change_pct}%)</span>`;
+      const breakout = !orb ? '<span class="muted">—</span>' : !orb.breakout ? '<span class="muted">none</span>'
+        : `${orb.breakout.direction === 'UP' ? badge('▲ UP', 'green') : badge('▼ DOWN', 'red')} <span class="num">${orb.breakout.time}</span>`;
+      const notes = [];
+      if (d.special_session) notes.push('Special session (e.g. Muhurat trading) outside 09:15–15:30: no opening range.');
+      if (d.outside_hours_dropped) notes.push(`${d.outside_hours_dropped} candle${d.outside_hours_dropped === 1 ? '' : 's'} outside 09:15–15:30 hidden.`);
+      if (!d.special_session && s.minutes < 370) notes.push(`Only ${s.minutes} of 375 minutes stored for this day.`);
+      $('hist-body').innerHTML = `
+        <div class="chart-card">
+          <div class="chart-head"><h2>${esc(d.index)} · daily close</h2><span class="muted">Regular session, every stored day. Click a day to open it.</span></div>
+          <div id="hist-daily-chart"></div>
+        </div>
+        <div class="hist-stats">
+          <div class="kpi"><div class="label">Open</div><div class="value num">${money(s.open)}</div></div>
+          <div class="kpi"><div class="label">High · Low</div><div class="value num">${money(s.high)}</div><div class="sub num">low ${money(s.low)} · range ${money(s.range)}</div></div>
+          <div class="kpi"><div class="label">Close</div><div class="value num">${money(s.close)}</div><div class="sub num">vs prev close ${change}</div></div>
+          <div class="kpi"><div class="label">Opening range${orb ? ` · ${orb.minutes} min` : ''}</div><div class="value num">${orb ? money(orb.width) : '—'}</div><div class="sub num">${orb ? `${money(orb.low)} – ${money(orb.high)}` : 'not formed'}</div></div>
+          <div class="kpi"><div class="label">First break of range</div><div class="value">${breakout}</div><div class="sub">by 1-min high / low after ${orb ? orb.until : '—'}</div></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-head"><h2>${esc(dateLabel(d.day))}</h2><span class="muted">${d.interval < 60 ? d.interval + '-minute' : '1-hour'} candles · ${d.candles.length} shown${orb ? ` · <span class="swatch"></span>opening range ${orb.minutes} min` : ''}</span></div>
+          <div id="hist-day-chart"></div>
+          ${notes.length ? `<div class="muted" style="font-size:12px;margin-top:6px">${esc(notes.join(' '))}</div>` : ''}
+        </div>
+        <details style="margin-top:12px"><summary>Candle table (${d.candles.length} rows)</summary><div class="body" id="hist-table"></div></details>`;
+      $('hist-table').innerHTML = table([
+        {title: 'Time', render: c => `<span class="num">${c.t}</span>`},
+        {title: 'Open', align: 'r', render: c => `<span class="num">${money(c.o)}</span>`},
+        {title: 'High', align: 'r', render: c => `<span class="num">${money(c.h)}</span>`},
+        {title: 'Low', align: 'r', render: c => `<span class="num">${money(c.l)}</span>`},
+        {title: 'Close', align: 'r', render: c => `<span class="num ${tone(c.c - c.o)}">${money(c.c)}</span>`},
+        {title: 'Change', align: 'r', render: c => `<span class="num ${tone(c.c - c.o)}">${signed(c.c - c.o)}</span>`},
+      ], d.candles);
+      drawDaily(); drawCandles();
+    }
+
+    function svgEl(tag, attrs = {}, parent) {
+      const el = document.createElementNS(SVGNS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+    function tooltip(card) {
+      let tip = card.querySelector('.tip');
+      if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; card.appendChild(tip); }
+      return tip;
+    }
+    function placeTip(tip, card, x, y, html) {
+      tip.innerHTML = html; tip.style.display = 'block';
+      const w = tip.offsetWidth, cw = card.clientWidth;
+      tip.style.left = `${x + 14 + w > cw - 8 ? Math.max(8, x - w - 14) : x + 14}px`;
+      tip.style.top = `${Math.max(4, y - 10)}px`;
+    }
+
+    function drawDaily() {
+      const host = $('hist-daily-chart'); if (!host) return;
+      const days = hist.daily[hist.index] || [];
+      const W = host.clientWidth || 900, H = 170, m = {l: 62, r: 12, t: 8, b: 22};
+      const svg = svgEl('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': `${hist.index} daily close`});
+      host.replaceChildren(svg);
+      if (!days.length) return;
+      const lo = Math.min(...days.map(d => d.close)), hi = Math.max(...days.map(d => d.close));
+      const pad = (hi - lo) * 0.05, y0 = lo - pad, y1 = hi + pad;
+      const x = i => m.l + (W - m.l - m.r) * (days.length === 1 ? 0.5 : i / (days.length - 1));
+      const y = v => m.t + (H - m.t - m.b) * (1 - (v - y0) / (y1 - y0));
+      const grid = svgEl('g', {class: 'grid'}, svg);
+      niceTicks(y0, y1, 4).forEach(v => {
+        svgEl('line', {x1: m.l, x2: W - m.r, y1: y(v), y2: y(v)}, grid);
+        svgEl('text', {x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end'}, svg).textContent = fmt0(v);
+      });
+      let lastYear = null;
+      days.forEach((d, i) => {
+        const yr = d.day.slice(0, 4);
+        if (yr !== lastYear) { lastYear = yr; svgEl('text', {x: x(i), y: H - 6, 'text-anchor': i ? 'middle' : 'start'}, svg).textContent = yr; }
+      });
+      svgEl('path', {d: days.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.close).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2, 'stroke-linejoin': 'round'}, svg);
+      const sel = days.findIndex(d => d.day === hist.day);
+      if (sel >= 0) {
+        svgEl('line', {x1: x(sel), x2: x(sel), y1: m.t, y2: H - m.b, stroke: 'var(--amber)', 'stroke-width': 1.5}, svg);
+        svgEl('circle', {cx: x(sel), cy: y(days[sel].close), r: 5, fill: 'var(--amber)', stroke: 'var(--panel)', 'stroke-width': 2}, svg);
+      }
+      const cross = svgEl('line', {y1: m.t, y2: H - m.b, stroke: 'var(--faint)', 'stroke-width': 1, visibility: 'hidden'}, svg);
+      const dot = svgEl('circle', {r: 4, fill: 'var(--blue)', stroke: 'var(--panel)', 'stroke-width': 2, visibility: 'hidden'}, svg);
+      const hit = svgEl('rect', {x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: 'transparent', style: 'cursor:pointer'}, svg);
+      const card = host.parentElement, tip = tooltip(card);
+      const pick = ev => {
+        const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+        return Math.max(0, Math.min(days.length - 1, Math.round((px - m.l) / (W - m.l - m.r) * (days.length - 1))));
+      };
+      hit.addEventListener('mousemove', ev => {
+        const i = pick(ev), d = days[i], prev = days[i - 1];
+        cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+        dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(d.close)); dot.setAttribute('visibility', 'visible');
+        const r = svg.getBoundingClientRect(), cr = card.getBoundingClientRect();
+        const chg = prev ? d.close - prev.close : null;
+        placeTip(tip, card, ev.clientX - cr.left, ev.clientY - cr.top,
+          `<b>${esc(dateLabel(d.day))}</b><div>Close <b class="num">${money(d.close)}</b>${chg == null ? '' : ` <span class="${tone(chg)}">${signed(chg)}</span>`}</div>` +
+          `<div class="num">O ${money(d.open)} · H ${money(d.high)} · L ${money(d.low)}</div>`);
+      });
+      hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); tip.style.display = 'none'; });
+      hit.addEventListener('click', ev => histLoadDay(days[pick(ev)].day));
+    }
+
+    function drawCandles(hostId = 'hist-day-chart', d = hist.dayData) {
+      const host = $(hostId); if (!host || !d) return;
+      const cs = d.candles, orb = d.opening_range;
+      const W = host.clientWidth || 900, H = d.height || 340, m = {l: 62, r: 12, t: 10, b: 24};
+      const svg = svgEl('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': `${d.index} candles on ${d.day}`});
+      host.replaceChildren(svg);
+      if (!cs.length) return;
+      let lo = Math.min(...cs.map(c => c.l)), hi = Math.max(...cs.map(c => c.h));
+      if (orb) { lo = Math.min(lo, orb.low); hi = Math.max(hi, orb.high); }
+      const pad = (hi - lo) * 0.06 || 1, y0 = lo - pad, y1 = hi + pad;
+      const slots = Math.max(cs.length, d.slots || 0);  // room for the rest of the day while it plays
+      const slot = (W - m.l - m.r) / slots;
+      const cx = i => m.l + slot * (i + 0.5);
+      const y = v => m.t + (H - m.t - m.b) * (1 - (v - y0) / (y1 - y0));
+      const grid = svgEl('g', {class: 'grid'}, svg);
+      niceTicks(y0, y1, 6).forEach(v => {
+        svgEl('line', {x1: m.l, x2: W - m.r, y1: y(v), y2: y(v)}, grid);
+        svgEl('text', {x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end'}, svg).textContent = fmt0(v);
+      });
+      // Time labels every 15/30/60/120 minutes from the first candle, as many as fit.
+      const mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+      const first = mins(cs[0].t), span = d.slots ? slots * d.interval : mins(cs[cs.length - 1].t) - first || 1;
+      const fit = Math.max(2, Math.floor((W - m.l - m.r) / 60));
+      const stepMin = [15, 30, 60, 120, 240].find(st => span / st <= fit) || 240;
+      cs.forEach((c, i) => {
+        if ((mins(c.t) - first) % stepMin === 0)
+          svgEl('text', {x: cx(i), y: H - 7, 'text-anchor': i === 0 ? 'start' : 'middle'}, svg).textContent = c.t;
+      });
+      if (orb) {
+        const until = cs.findIndex(c => c.t >= orb.until);
+        const xEnd = until >= 0 ? m.l + slot * until : d.slots ? Math.min(W - m.r, m.l + slot * (mins(orb.until) - first) / d.interval) : W - m.r;
+        svgEl('rect', {x: m.l, y: y(orb.high), width: Math.max(0, xEnd - m.l), height: Math.max(1, y(orb.low) - y(orb.high)), fill: 'var(--amber-bg)'}, svg);
+        [orb.high, orb.low].forEach(v => svgEl('line', {x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--amber)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4'}, svg));
+        svgEl('text', {x: W - m.r - 4, y: y(orb.high) - 5, 'text-anchor': 'end'}, svg).textContent = `ORB high ${money(orb.high)}`;
+        svgEl('text', {x: W - m.r - 4, y: y(orb.low) + 14, 'text-anchor': 'end'}, svg).textContent = `ORB low ${money(orb.low)}`;
+      }
+      const bodyW = Math.max(1, Math.min(14, slot * 0.7));
+      const marks = svgEl('g', {}, svg);
+      cs.forEach((c, i) => {
+        const color = c.c >= c.o ? 'var(--green)' : 'var(--red)';
+        svgEl('line', {x1: cx(i), x2: cx(i), y1: y(c.h), y2: y(c.l), stroke: color, 'stroke-width': slot < 3 ? 1 : 1.25}, marks);
+        const top = y(Math.max(c.o, c.c)), h = Math.max(1, Math.abs(y(c.o) - y(c.c)));
+        svgEl('rect', {x: cx(i) - bodyW / 2, y: top, width: bodyW, height: h, fill: color, rx: bodyW > 6 ? 1.5 : 0}, marks);
+      });
+      // Signals point the way the index broke out; a cross marks where the position was closed.
+      const markAt = {};
+      (d.marks || []).forEach(mark => {
+        const i = cs.findLastIndex(c => c.t <= mark.time); if (i < 0) return;
+        const c = cs[i], up = mark.direction === 'UP';
+        (markAt[i] ||= []).push(mark);
+        const text = mark.kind === 'exit' ? '✕' : up ? '▲' : '▼';
+        const color = mark.kind === 'exit' ? 'var(--text)' : mark.blocked ? 'var(--amber)' : 'var(--blue)';
+        const my = mark.kind === 'exit' || !up ? Math.max(12, y(c.h) - 6) : Math.min(H - m.b - 2, y(c.l) + 15);
+        svgEl('text', {x: cx(i), y: my, 'text-anchor': 'middle', style: `fill:${color};font-size:13px;font-weight:700`}, svg).textContent = text;
+      });
+      const markText = mark => mark.kind === 'exit' ? `Exit ${mark.time} · ${label(mark.reason)} · ${signed(mark.pnl)}`
+        : `Signal ${mark.time} · ${mark.direction === 'UP' ? '▲ UP, buy CE' : '▼ DOWN, buy PE'}${mark.blocked ? ' · blocked' : ''}`;
+      const cross = svgEl('line', {y1: m.t, y2: H - m.b, stroke: 'var(--faint)', 'stroke-width': 1, visibility: 'hidden'}, svg);
+      const hit = svgEl('rect', {x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: 'transparent'}, svg);
+      const card = host.parentElement, tip = tooltip(card);
+      hit.addEventListener('mousemove', ev => {
+        const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+        const i = Math.max(0, Math.min(cs.length - 1, Math.floor((px - m.l) / slot))), c = cs[i];
+        cross.setAttribute('x1', cx(i)); cross.setAttribute('x2', cx(i)); cross.setAttribute('visibility', 'visible');
+        const cr = card.getBoundingClientRect();
+        placeTip(tip, card, ev.clientX - cr.left, ev.clientY - cr.top,
+          `<b class="num">${c.t}</b> <span class="${tone(c.c - c.o)} num">${signed(c.c - c.o)}</span>` +
+          `<div class="num">O ${money(c.o)} · H ${money(c.h)}</div><div class="num">L ${money(c.l)} · C ${money(c.c)}</div>` +
+          (markAt[i] || []).map(mark => `<div><b>${esc(markText(mark))}</b></div>`).join(''));
+      });
+      hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); tip.style.display = 'none'; });
+    }
+
+    $('hist-prev').addEventListener('click', () => hist.dayData?.prev_day && histLoadDay(hist.dayData.prev_day));
+    $('hist-next').addEventListener('click', () => hist.dayData?.next_day && histLoadDay(hist.dayData.next_day));
+    $('hist-date').addEventListener('change', event => event.target.value && histLoadDay(event.target.value));
+    let histResize;
+    window.addEventListener('resize', () => { clearTimeout(histResize); histResize = setTimeout(() => { if (hist.dayData && !$('hist-body').closest('[hidden]')) { drawDaily(); drawCandles(); } }, 150); });
+
+    // Live feed page --------------------------------------------------------------
+    const feed = {meta: null, source: localStorage.getItem('feed-source'), index: localStorage.getItem('feed-index') || 'NIFTY',
+                  interval: Number(localStorage.getItem('feed-interval') || 5), data: null, timer: null, ticks: [], busy: false};
+
+    async function feedInit() {
+      if (!feed.meta) {
+        try { feed.meta = await get('/api/feed/sources'); }
+        catch (error) { $('feed-body').innerHTML = empty('Could not reach the feed endpoints.'); return; }
+        if (!feed.meta.sources.some(s => s.key === feed.source)) feed.source = feed.meta.default;
+      }
+      feedControls();
+      if (!feed.data) feedCheck();
+    }
+
+    function feedControls() {
+      const m = feed.meta;
+      segmented($('feed-source'), m.sources.map(s => [s.key, s.name + (s.key === m.default ? ' (default)' : '')]), feed.source, v => {
+        feed.source = v; localStorage.setItem('feed-source', v); feedReset();
+      });
+      segmented($('feed-index'), m.indices.map(i => [i, i]), feed.index, v => { feed.index = v; localStorage.setItem('feed-index', v); feedReset(); });
+      segmented($('feed-interval'), m.intervals.map(i => [i, `${i}m`]), feed.interval, v => {
+        feed.interval = Number(v); localStorage.setItem('feed-interval', v); feedCheck();
+      });
+      $('feed-watch').textContent = feed.timer ? '■ Stop watching' : '▶ Watch live';
+    }
+
+    function feedReset() { feedStop(); feed.data = null; feed.ticks = []; feedControls(); feedCheck(); }
+
+    function feedStatus(html) { $('feed-status').innerHTML = html; }
+
+    async function feedFetch(path) {
+      const response = await fetch(path);
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) toast(body.detail || `Delete failed (${response.status})`, 'error');
-      else { toast(`Deleted run #${id}`); selectedRun = ''; localStorage.removeItem('tradewing-run'); }
-      await refresh();
+      if (!response.ok) throw new Error(body.detail || `${response.status}`);
+      return body;
+    }
+
+    async function feedCheck() {
+      if (feed.busy) return;
+      feed.busy = true;
+      const name = feed.meta.sources.find(s => s.key === feed.source)?.name || feed.source;
+      feedStatus(`Reading ${esc(feed.index)} from ${esc(name)}…`);
+      $('feed-refresh').disabled = true;
+      try {
+        const q = `source=${encodeURIComponent(feed.source)}&index=${encodeURIComponent(feed.index)}&interval=${feed.interval}`;
+        feed.data = await feedFetch(`/api/feed/check?${q}`);
+        feedRender();
+        feedStatus(`${esc(feed.data.source_name)} · checked ${hhmm(feed.data.time)} IST · ${feed.data.market_open ? 'market open' : 'market closed'}`);
+      } catch (error) {
+        feed.data = null;
+        $('feed-body').innerHTML = empty(`Couldn't read prices from ${name}: ${error.message}`);
+        feedStatus(`<span class="err">✗ ${esc(name)} failed</span>`);
+      } finally {
+        feed.busy = false; $('feed-refresh').disabled = false;
+      }
+    }
+
+    function feedRender() {
+      const d = feed.data, s = d.stats, orb = d.opening_range, q = d.quote;
+      const change = q && q.previous_close ? q.price - q.previous_close : null;
+      const breakout = !orb ? '<span class="muted">—</span>' : !orb.breakout ? '<span class="muted">none yet</span>'
+        : `${orb.breakout.direction === 'UP' ? badge('▲ UP · buy CE', 'green') : badge('▼ DOWN · buy PE', 'red')} <span class="num">${orb.breakout.time}</span>`;
+      const opts = d.options;
+      const optNote = !d.options_supported ? 'Option prices come from the live WebSocket in the app for Angel One; not shown here.'
+        : d.options_error ? `Could not read option prices: ${d.options_error}` : !opts ? 'No option chain returned.' : '';
+      $('feed-body').innerHTML = `
+        <div class="chart-card">
+          <div class="feed-quote">
+            <h2>${esc(d.index)}</h2>
+            <span class="price num" id="feed-price">${q ? money(q.price) : '—'}</span>
+            <span class="num ${tone(change)}" id="feed-change">${change == null ? '' : `${signed(change)} vs yesterday (${money(q.previous_close)})`}</span>
+            <span class="muted" id="feed-live"></span>
+          </div>
+          <div class="feed-ticks num muted" id="feed-ticks"></div>
+        </div>
+        <div class="hist-stats">
+          <div class="kpi"><div class="label">Open</div><div class="value num">${s ? money(s.open) : '—'}</div><div class="sub">${s ? `${s.candles} candles · ${s.first}–${s.last}` : 'no candles yet'}</div></div>
+          <div class="kpi"><div class="label">High · Low</div><div class="value num">${s ? money(s.high) : '—'}</div><div class="sub num">${s ? `low ${money(s.low)} · range ${money(s.high - s.low)}` : ''}</div></div>
+          <div class="kpi"><div class="label">Opening range${orb ? ` · ${orb.minutes} min` : ''}</div><div class="value num">${orb ? money(orb.high - orb.low) : '—'}</div><div class="sub num">${orb ? `${money(orb.low)} – ${money(orb.high)}` : 'not formed yet'}</div></div>
+          <div class="kpi"><div class="label">First breakout</div><div class="value">${breakout}</div><div class="sub">close beyond the range, ${feed.interval}-min candles${feed.interval !== 5 ? ' (app uses 5)' : ''}</div></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-head"><h2>Today · ${esc(dateLabel(d.day))}</h2><span class="muted">${d.interval}-minute candles from ${esc(d.source_name)}${orb ? ` · <span class="swatch"></span>opening range` : ''}${d.outside_hours_dropped ? ` · ${d.outside_hours_dropped} candles after 15:30 hidden` : ''}</span></div>
+          <div id="feed-chart"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-head"><h2>Options around the money</h2><span class="muted">${opts ? `expiry ${esc(opts.expiry)}${opts.lot_size ? ` · lot size ${opts.lot_size}` : ''}` : ''}</span></div>
+          ${opts && opts.rows.length ? table([
+            {title: 'Strike', render: r => `<span class="num">${fmt0(r.strike)}</span>`},
+            {title: 'Type', render: r => r.option_type === 'CE' ? badge('CE', 'green') : badge('PE', 'red')},
+            {title: 'Last', align: 'r', render: r => `<span class="num">${money(r.last)}</span>`},
+            {title: 'Bid', align: 'r', render: r => `<span class="num">${money(r.bid)}</span>`},
+            {title: 'Ask', align: 'r', render: r => `<span class="num">${money(r.ask)}</span>`},
+            {title: 'Spread', align: 'r', render: r => `<span class="num">${r.bid && r.ask ? money(r.ask - r.bid) : '—'}</span>`},
+            {title: 'Open interest', align: 'r', render: r => `<span class="num">${fmt0(r.open_interest)}</span>`},
+          ], opts.rows) : `<div class="muted">${esc(optNote)}</div>`}
+        </div>`;
+      const chart = {...d, candles: d.candles.map(c => ({...c, t: c.t.slice(11, 16)})),
+                     opening_range: orb ? {...orb, until: (() => { const t = 9 * 60 + 15 + orb.minutes; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; })()} : null};
+      feed.chart = chart;
+      drawCandles('feed-chart', chart);
+      feedTicks();
+    }
+
+    function feedTicks() {
+      const box = $('feed-ticks'); if (!box) return;
+      box.innerHTML = feed.ticks.slice(-40).reverse().map(t => `<span>${hhmm(t.time)}:${t.time.slice(17, 19)} <span class="${tone(t.move)}">${money(t.price)}</span></span>`).join('');
+      $('feed-live').innerHTML = feed.timer ? `<span class="live-dot"></span>watching${feed.data?.delayed ? ' · latest 1-minute candle, up to a minute or so old' : ', every 2 s'}` : '';
+    }
+
+    async function feedPoll() {
+      try {
+        const q = await feedFetch(`/api/feed/quote?source=${encodeURIComponent(feed.source)}&index=${encodeURIComponent(feed.index)}`);
+        if (q.price == null) return;
+        const prev = feed.ticks.length ? feed.ticks[feed.ticks.length - 1].price : (feed.data?.quote?.price ?? q.price);
+        if (!q.delayed || !feed.ticks.length || q.price !== prev) feed.ticks.push({time: q.time, price: q.price, move: q.price - prev});
+        const el = $('feed-price');
+        if (el) {
+          el.textContent = money(q.price);
+          el.className = `price num ${q.price > prev ? 'flash-up' : q.price < prev ? 'flash-down' : ''}`;
+          if (q.previous_close) {
+            const ch = q.price - q.previous_close;
+            $('feed-change').className = `num ${tone(ch)}`;
+            $('feed-change').textContent = `${signed(ch)} vs yesterday (${money(q.previous_close)})`;
+          }
+        }
+        feedTicks();
+        feedStatus(`${esc(feed.data?.source_name || feed.source)} · live ${hhmm(q.time)}:${q.time.slice(17, 19)} IST · ${q.market_open ? 'market open' : 'market closed: the price will not move'}`);
+      } catch (error) {
+        feedStatus(`<span class="err">✗ live price failed: ${esc(error.message)}</span>`);
+      }
+    }
+
+    function feedStop() { if (feed.timer) { clearInterval(feed.timer); feed.timer = null; } feedControls(); feedTicks(); }
+
+    $('feed-refresh').addEventListener('click', feedCheck);
+    $('feed-watch').addEventListener('click', () => {
+      if (feed.timer) { feedStop(); return; }
+      let polls = 0;
+      // The price every 2 s; the candles and options once a minute.
+      feed.timer = setInterval(() => ++polls % 30 ? feedPoll() : feedCheck(), 2000);
+      feedPoll(); feedControls(); feedTicks();
     });
+    window.addEventListener('resize', () => { if (feed.chart && !$('feed-chart')?.closest('[hidden]')) drawCandles('feed-chart', feed.chart); });
 
     function selectTab(name, focus = false) {
       document.querySelectorAll('.tab').forEach(tab => {
@@ -588,6 +1053,29 @@
       document.querySelectorAll('.tab-body').forEach(panel => panel.hidden = panel.dataset.panel !== name);
       localStorage.setItem('tradewing-tab', name);
     }
+
+    // Main pages. The address (#trader, #history, #livefeed) decides which one shows, so
+    // back/forward, reload and bookmarks work.
+    const PAGES = ['trader', 'history', 'livefeed'];
+    function showPage() {
+      const asked = location.hash.slice(1);
+      const saved = localStorage.getItem('tradewing-page');
+      const name = PAGES.includes(asked) ? asked : PAGES.includes(saved) ? saved : 'trader';
+      document.querySelectorAll('.page').forEach(page => page.hidden = page.dataset.page !== name);
+      document.querySelectorAll('.page-link').forEach(link => {
+        if (link.hash === `#${name}`) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+      });
+      $('trader-pills').hidden = name !== 'trader';  // run and replay status belong to the Trader page
+      localStorage.setItem('tradewing-page', name);
+      window.scrollTo(0, 0);
+      // Charts are sized from the visible page, so draw them once it is shown.
+      if (name === 'trader') drawTraderCharts();
+      if (name === 'history') histInit().then(() => { if (hist.dayData) { drawDaily(); drawCandles(); } });
+      if (name === 'livefeed') feedInit().then(() => { if (feed.chart) drawCandles('feed-chart', feed.chart); });
+      else if (feed.timer) feedStop();
+    }
+    window.addEventListener('hashchange', showPage);
+    window.addEventListener('resize', drawTraderCharts);
     const tabs = [...document.querySelectorAll('.tab')];
     tabs.forEach((tab, i) => {
       tab.addEventListener('click', () => selectTab(tab.dataset.tab));
@@ -597,8 +1085,11 @@
       });
     });
     document.querySelectorAll('[data-goto]').forEach(card => card.addEventListener('click', () => selectTab(card.dataset.goto)));
-    selectTab(localStorage.getItem('tradewing-tab') || 'positions');
+    const savedTab = localStorage.getItem('tradewing-tab');
+    selectTab(tabs.some(tab => tab.dataset.tab === savedTab) ? savedTab : 'positions');
+    showPage();
 
+    loadSimDays();
     refresh();
     setInterval(refresh, 1000);
   </script>

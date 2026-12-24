@@ -70,5 +70,12 @@ class CandleBuilder:
                 del self._open[index_name]
         return closed
 
+    def forming(self, index_name: str) -> Candle | None:
+        """The candle still being built, for display only."""
+        state = self._open.get(index_name)
+        if state is None:
+            return None
+        return Candle(state["start"].isoformat(), index_name, state["open"], state["high"], state["low"], state["close"], state["volume"])
+
     def reset(self) -> None:
         self._open.clear()
